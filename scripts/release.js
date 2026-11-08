@@ -159,17 +159,9 @@ async function main() {
     fs.writeFileSync(releaseNotesFile, releaseNotes);
 
     if (options.gitlab && gitlabUrl) {
-      console.log('\n📋 Creating GitLab release...');
-      try {
-        // Check if glab is installed
-        execSync('which glab', { stdio: 'ignore' });
-
-        const glabCmd = `glab release create ${tag} --notes-file "${releaseNotesFile}" --name "Release ${tag}"`;
-        exec(glabCmd, 'Creating GitLab release');
-      } catch {
-        console.warn('⚠️  glab CLI not found. Skipping GitLab release creation.');
-        console.log('   Install with: brew install glab (macOS) or https://gitlab.com/gitlab-org/cli');
-      }
+      // The tag pipeline's release:gitlab job creates it, with the notes of the top
+      // GITHUB_RELEASES.md block: creating it here made that job fail (409).
+      console.log('\n📋 GitLab release will be created by GitLab CI');
     }
 
     if (options.github) {
