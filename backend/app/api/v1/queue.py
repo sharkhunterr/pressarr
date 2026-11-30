@@ -215,7 +215,8 @@ def _instantiate_client(record: DownloadClient):
     elif client_type == "sabnzbd":
         from app.download_clients.sabnzbd import SABnzbdClient
         return SABnzbdClient(
-            host=record.host, port=record.port, api_key=record.api_key or "", use_ssl=record.use_ssl,
+            host=record.host, port=record.port,
+            api_key=record.api_key or record.username or "", use_ssl=record.use_ssl,
         )
     elif client_type == "nzbget":
         from app.download_clients.nzbget import NZBGetClient
