@@ -1,5 +1,7 @@
 """SABnzbd download client via REST API."""
 
+from pathlib import PurePosixPath
+
 import httpx
 
 from app.download_clients.base import DownloadClientBase, DownloadStatus
@@ -198,15 +200,27 @@ class SABnzbdClient(DownloadClientBase):
 
         size = data.get("bytes", 0)
 
+        # SABnzbd's "storage" is the job's own folder (…/complete/<job>),
+        # while the import pipeline expects qBittorrent's shape:
+        # save_path = the parent folder, name = the item inside it. Split
+        # storage that way, so save_path / name points at the real folder
+        # (and its real name, which SABnzbd may have suffixed, e.g. ".1").
+        name = data.get("name", "")
+        save_path = data.get("storage")
+        if save_path:
+            storage = PurePosixPath(save_path.rstrip("/"))
+            save_path = str(storage.parent)
+            name = storage.name or name
+
         return DownloadStatus(
             download_id=data.get("nzo_id", ""),
-            name=data.get("name", ""),
+            name=name,
             status=status,
             progress=1.0 if status == "completed" else 0.0,
             size=size,
             speed=0,
             eta=0,
-            save_path=data.get("storage"),
+            save_path=save_path,
         )
 
     @staticmethod

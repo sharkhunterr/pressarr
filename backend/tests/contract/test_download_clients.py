@@ -487,7 +487,8 @@ class TestSABnzbdClient:
                         "name": "Completed NZB",
                         "status": "Completed",
                         "bytes": 104857600,
-                        "storage": "/downloads/complete",
+                        # SABnzbd reports the job's own folder as storage
+                        "storage": "/downloads/complete/Completed NZB.1",
                     }]},
                 })
             return httpx.Response(200, json={})
@@ -498,7 +499,10 @@ class TestSABnzbdClient:
         assert status is not None
         assert status.status == "completed"
         assert status.progress == 1.0
+        # Split like qBittorrent: parent folder + the item's real folder name,
+        # so the import pipeline's save_path / name lands on the job folder.
         assert status.save_path == "/downloads/complete"
+        assert status.name == "Completed NZB.1"
 
     @pytest.mark.asyncio
     async def test_test_connection_success(self, client: SABnzbdClient):
