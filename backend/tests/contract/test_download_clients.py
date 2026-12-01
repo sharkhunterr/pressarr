@@ -487,7 +487,8 @@ class TestSABnzbdClient:
                         "name": "Completed NZB",
                         "status": "Completed",
                         "bytes": 104857600,
-                        "storage": "/downloads/complete",
+                        # SABnzbd reports the job's own folder as storage
+                        "storage": "/downloads/complete/Completed NZB.1",
                     }]},
                 })
             return httpx.Response(200, json={})
@@ -498,7 +499,10 @@ class TestSABnzbdClient:
         assert status is not None
         assert status.status == "completed"
         assert status.progress == 1.0
+        # Split like qBittorrent: parent folder + the item's real folder name,
+        # so the import pipeline's save_path / name lands on the job folder.
         assert status.save_path == "/downloads/complete"
+        assert status.name == "Completed NZB.1"
 
     @pytest.mark.asyncio
     async def test_test_connection_success(self, client: SABnzbdClient):
@@ -521,6 +525,53 @@ class TestSABnzbdClient:
 
         assert is_valid is False
         assert "Connection refused" in message
+
+    @pytest.mark.asyncio
+    async def test_falls_back_to_root_api_path(self, client: SABnzbdClient):
+        """SABnzbd with an empty URL base answers at /api, not /sabnzbd/api."""
+        seen: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append(request.url.path)
+            if request.url.path == "/api":
+                return httpx.Response(200, json={"version": "4.5.1"})
+            return httpx.Response(404)
+
+        client._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        is_valid, message = await client.test_connection()
+        assert is_valid is True
+        assert "4.5.1" in message
+        assert client.base_url == "http://localhost:8080/api"
+
+        # The resolved path is kept: no second probe of /sabnzbd/api.
+        await client.test_connection()
+        assert seen == ["/sabnzbd/api", "/api", "/api"]
+
+    @pytest.mark.asyncio
+    async def test_keeps_classic_api_path(self, client: SABnzbdClient):
+        """SABnzbd with the classic /sabnzbd URL base keeps working unchanged."""
+        seen: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append(request.url.path)
+            if request.url.path == "/sabnzbd/api":
+                return httpx.Response(200, json={"version": "3.7.2"})
+            return httpx.Response(404)
+
+        client._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        is_valid, _ = await client.test_connection()
+        assert is_valid is True
+        assert seen == ["/sabnzbd/api"]
+
+    @pytest.mark.asyncio
+    async def test_404_on_both_paths_fails(self, client: SABnzbdClient):
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(404)
+
+        client._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        is_valid, message = await client.test_connection()
+        assert is_valid is False
+        assert "404" in message
 
     @pytest.mark.asyncio
     async def test_parse_timeleft(self, client: SABnzbdClient):

@@ -633,7 +633,9 @@ def _instantiate_client(record: DownloadClient):
         return SABnzbdClient(
             host=record.host,
             port=record.port,
-            api_key=record.api_key or "",
+            # Clients saved before the settings page sent apiKey keep
+            # the key in username.
+            api_key=record.api_key or record.username or "",
             use_ssl=record.use_ssl,
         )
     elif client_type == "nzbget":
@@ -681,7 +683,8 @@ def _instantiate_client_from_dict(cfg: dict):
         from app.download_clients.sabnzbd import SABnzbdClient
         return SABnzbdClient(
             host=cfg["host"], port=cfg["port"],
-            api_key=cfg["api_key"] or "", use_ssl=cfg["use_ssl"],
+            api_key=cfg["api_key"] or cfg.get("username") or "",
+            use_ssl=cfg["use_ssl"],
         )
     elif client_type == "nzbget":
         from app.download_clients.nzbget import NZBGetClient
