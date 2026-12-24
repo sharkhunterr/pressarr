@@ -324,9 +324,9 @@ async def grab_release(
     try:
         client = _instantiate_client(client_record)
         if protocol == "torrent":
-            download_id = await client.add_torrent(download_url, category="pressarr")
+            download_id = await client.add_torrent(download_url, category=client_record.category or "pressarr")
         else:
-            download_id = await client.add_nzb(download_url, category="pressarr")
+            download_id = await client.add_nzb(download_url, category=client_record.category or "pressarr")
 
         # Register grab for later import tracking (multi-target routing).
         # Si N grabs distincts convergent vers le MÊME download_id (cas
@@ -496,9 +496,9 @@ async def grab_pack_release(
     try:
         client = _instantiate_client(client_record)
         if protocol == "torrent":
-            download_id = await client.add_torrent(download_url, category="pressarr")
+            download_id = await client.add_torrent(download_url, category=client_record.category or "pressarr")
         else:
-            download_id = await client.add_nzb(download_url, category="pressarr")
+            download_id = await client.add_nzb(download_url, category=client_record.category or "pressarr")
 
         if download_id:
             if download_id in _processed_downloads:
