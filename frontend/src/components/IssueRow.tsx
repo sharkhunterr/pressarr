@@ -175,7 +175,9 @@ export function IssueRow({
   // Alias pour compat des consommateurs existants (weekendDates)
   const weekendDates = coalescedDates
 
-  const WEEKDAY_LABELS_SHORT = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim']
+  const WEEKDAY_LABELS_SHORT = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((d) =>
+    t(`addMagazine.${d}`),
+  )
   const formatDayLine = (d: Date) => {
     const wd = WEEKDAY_LABELS_SHORT[jsToIsoWd(d)]
     return `${wd} ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
@@ -183,41 +185,50 @@ export function IssueRow({
 
   // Type d'issue : HS (hors-série) prioritaire, sinon type du groupe
   // matché (regular / weekend / special), sinon "Régulier" par défaut.
-  const _typeMetaFallback: Record<string, { cls: string; typeLabel: string }> = {
-    regular: { cls: 'bg-zinc-800 text-zinc-300 border-zinc-700', typeLabel: 'Régulier' },
-    weekend: { cls: 'bg-purple-500/15 text-purple-200 border-purple-500/30', typeLabel: 'Weekend' },
-    special: { cls: 'bg-amber-500/15 text-amber-200 border-amber-500/30', typeLabel: 'Spécial' },
+  const _typeMetaFallback: Record<string, { cls: string; typeLabel: string; editionTitle: string }> = {
+    regular: {
+      cls: 'bg-zinc-800 text-zinc-300 border-zinc-700',
+      typeLabel: t('issues.typeRegular'),
+      editionTitle: t('issues.editionRegular'),
+    },
+    weekend: {
+      cls: 'bg-purple-500/15 text-purple-200 border-purple-500/30',
+      typeLabel: t('issues.typeWeekend'),
+      editionTitle: t('issues.editionWeekend'),
+    },
+    special: {
+      cls: 'bg-amber-500/15 text-amber-200 border-amber-500/30',
+      typeLabel: t('issues.typeSpecial'),
+      editionTitle: t('issues.editionSpecial'),
+    },
   }
   let issueTypeLabel: { label: string; cls: string; title: string }
   if (issue.isSpecial) {
     issueTypeLabel = {
-      label: 'HS',
+      label: t('issues.typeOneOff'),
       cls: 'bg-amber-500/15 text-amber-200 border-amber-500/30',
-      title: 'Hors-série',
+      title: t('issues.typeOneOffTitle'),
     }
   } else if (matchedGroup) {
     const meta = _typeMetaFallback[matchedGroup.type] ?? _typeMetaFallback.regular
     const nDays = coalescedDates?.length ?? 1
     // Label custom (« WEEK-END », etc.) si défini, sinon type auto + nb jours.
-    const shown = matchedGroup.label
-      ? nDays > 1
-        ? `${matchedGroup.label} (${nDays}j)`
-        : matchedGroup.label
-      : nDays > 1
-        ? `${meta.typeLabel} (${nDays}j)`
-        : meta.typeLabel
+    const baseLabel = matchedGroup.label || meta.typeLabel
+    const shown = nDays > 1
+      ? t('issues.typeWithDays', { label: baseLabel, days: nDays })
+      : baseLabel
     issueTypeLabel = {
       label: shown,
       cls: meta.cls,
       title: nDays > 1
-        ? `Édition combinée (${nDays} jours)`
-        : `Édition ${meta.typeLabel.toLowerCase()}`,
+        ? t('issues.combinedEdition', { count: nDays })
+        : meta.editionTitle,
     }
   } else {
     issueTypeLabel = {
-      label: 'Régulier',
+      label: t('issues.typeRegular'),
       cls: 'bg-zinc-800 text-zinc-400 border-zinc-700',
-      title: 'Édition régulière',
+      title: t('issues.editionRegular'),
     }
   }
 
@@ -249,7 +260,10 @@ export function IssueRow({
         }`}
         title={
           numberIncoherence
-            ? `Numéro suspect — ${numberIncoherence.reason}. Attendu ~${numberIncoherence.expected}.`
+            ? t('issues.numberSuspect', {
+                reason: numberIncoherence.reason,
+                expected: numberIncoherence.expected,
+              })
             : undefined
         }
       >
@@ -261,7 +275,7 @@ export function IssueRow({
         </span>
         {numberIncoherence && (
           <div className="text-[10px] text-orange-400/80 font-normal italic">
-            attendu ~{numberIncoherence.expected}
+            {t('issues.numberExpected', { expected: numberIncoherence.expected })}
           </div>
         )}
       </TableCell>
@@ -371,7 +385,10 @@ export function IssueRow({
             <Link
               to={`/pack/${issue.file.sourcePackId}`}
               className="inline-flex items-center gap-1.5 rounded border border-fuchsia-500/30 bg-fuchsia-500/10 hover:bg-fuchsia-500/20 text-fuchsia-200 px-2 py-1 text-xs max-w-[220px]"
-              title={`Pack : ${issue.file.sourcePackName ?? '?'} — fichier : ${issue.file.originalFilename}`}
+              title={t('issues.packTooltip', {
+                name: issue.file.sourcePackName ?? '?',
+                filename: issue.file.originalFilename,
+              })}
             >
               <Package className="size-3 shrink-0" />
               <span className="truncate">
@@ -384,8 +401,8 @@ export function IssueRow({
               className="inline-flex items-center gap-1.5 rounded border border-amber-500/30 bg-amber-500/10 text-amber-200 px-2 py-1 text-xs max-w-[220px]"
               title={
                 issue.file.sourceReleaseTitle
-                  ? `Torrent : ${issue.file.sourceReleaseTitle}`
-                  : `Fichier : ${issue.file.originalFilename}`
+                  ? t('issues.torrentTooltip', { title: issue.file.sourceReleaseTitle })
+                  : t('issues.fileTooltip', { filename: issue.file.originalFilename })
               }
             >
               <Download className="size-3 shrink-0" />
@@ -444,7 +461,7 @@ export function IssueRow({
               variant="ghost"
               size="icon-xs"
               onClick={() => onWantedSearch(issue.id)}
-              title="Recherche auto (Prowlarr + IA + rules + auto-grab si winner fort)"
+              title={t('issues.autoSearchHint')}
             >
               <Sparkles className="size-3.5 text-purple-400" />
             </Button>

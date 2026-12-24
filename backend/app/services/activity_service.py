@@ -366,12 +366,12 @@ async def mark_done(activity_id: int, hint: str | None = None) -> None:
                 steps = _load_steps(row.steps)
                 steps.append({
                     "step": "done",
-                    "label": "Terminé",
+                    "label": "Done",
                     "hint": hint,
                     "at": datetime.now().isoformat(),
                 })
                 row.steps = _dump_steps(steps)
-                row.status_message = f"Terminé — {hint}" if hint else "Terminé"
+                row.status_message = f"Done — {hint}" if hint else "Done"
                 await session.commit()
     await _retry_on_lock(_do)
 
@@ -412,12 +412,12 @@ async def mark_error(activity_id: int, message: str) -> None:
                 steps = _load_steps(row.steps)
                 steps.append({
                     "step": "error",
-                    "label": "Erreur",
+                    "label": "Error",
                     "hint": short,
                     "at": datetime.now().isoformat(),
                 })
                 row.steps = _dump_steps(steps)
-                row.status_message = f"Erreur — {short}"
+                row.status_message = f"Error — {short}"
                 await session.commit()
     await _retry_on_lock(_do)
 
@@ -473,7 +473,7 @@ async def cancel(activity_id: int) -> None:
                     return
                 row.status = "cancelled"
                 row.completed_at = datetime.now()
-                row.status_message = "Annulée"
+                row.status_message = "Cancelled"
                 await session.commit()
     await _retry_on_lock(_do)
 
@@ -587,9 +587,9 @@ async def cleanup_stale(*, older_than_s: int = STALE_S) -> int:
                     row.completed_at = row.started_at + timedelta(seconds=STALE_S)
                     row.error_message = (
                         row.error_message
-                        or "Activité bloquée — pas de mark_done reçu"
+                        or "Activity stalled — no mark_done received"
                     )
-                    row.status_message = "Erreur — Activité bloquée (auto-fail)"
+                    row.status_message = "Error — Activity stalled (auto-fail)"
                     n += 1
                 if n:
                     await session.commit()
@@ -634,8 +634,8 @@ async def mark_interrupted_at_boot() -> int:
                     row.status = "cancelled"
                     row.completed_at = now
                     row.status_message = (
-                        "Interrompue — process redémarré, "
-                        "sera relancée par le monitor si applicable"
+                        "Interrupted — process restarted, "
+                        "the monitor will relaunch it if applicable"
                     )
                     if not row.error_message:
                         row.error_message = None

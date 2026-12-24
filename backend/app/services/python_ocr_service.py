@@ -61,7 +61,7 @@ class _TesseractOCR(_BaseOCR):
             from PIL import Image  # noqa: F401
         except ImportError as e:
             raise OCREngineError(
-                "pytesseract / Pillow non installés — "
+                "pytesseract / Pillow not installed — "
                 "`pip install pytesseract`"
             ) from e
         # Vérifie que le binaire tesseract est bien présent (apt).
@@ -74,7 +74,7 @@ class _TesseractOCR(_BaseOCR):
         except (FileNotFoundError, subprocess.CalledProcessError,
                 subprocess.TimeoutExpired) as e:
             raise OCREngineError(
-                "binaire système `tesseract` introuvable — "
+                "system binary `tesseract` not found — "
                 "`apt-get install tesseract-ocr tesseract-ocr-fra`"
             ) from e
 
@@ -138,7 +138,7 @@ class _RapidOCR(_BaseOCR):
             from rapidocr_onnxruntime import RapidOCR
         except ImportError as e:
             raise OCREngineError(
-                "rapidocr_onnxruntime non installé — "
+                "rapidocr_onnxruntime not installed — "
                 "`pip install rapidocr-onnxruntime`"
             ) from e
         # Warm-up : charge les 3 modèles ONNX (det+cls+rec).
@@ -175,8 +175,8 @@ class _EasyOCR(_BaseOCR):
             import easyocr  # noqa: F401
         except ImportError as e:
             raise OCREngineError(
-                "easyocr non installé — `pip install easyocr` "
-                "(tire ~500 MB de PyTorch)"
+                "easyocr not installed — `pip install easyocr` "
+                "(pulls ~500 MB of PyTorch)"
             ) from e
         import easyocr as _easyocr
         # gpu=False pour rester compatible avec les VM/containers
@@ -262,7 +262,7 @@ def probe_available() -> dict[str, dict[str, Any]]:
     if not _pkg_installed("pytesseract"):
         out["tesseract"] = {
             "available": False,
-            "error": "pytesseract non installé — `pip install pytesseract`",
+            "error": "pytesseract not installed — `pip install pytesseract`",
         }
     elif shutil.which("tesseract") is None:
         # Fallback : peut être installé mais pas dans le PATH
@@ -276,7 +276,7 @@ def probe_available() -> dict[str, dict[str, Any]]:
             out["tesseract"] = {
                 "available": False,
                 "error": (
-                    "binaire système `tesseract` introuvable — "
+                    "system binary `tesseract` not found — "
                     "`apt-get install tesseract-ocr tesseract-ocr-fra`"
                 ),
             }
@@ -289,7 +289,7 @@ def probe_available() -> dict[str, dict[str, Any]]:
     else:
         out["rapidocr"] = {
             "available": False,
-            "error": "rapidocr_onnxruntime non installé",
+            "error": "rapidocr_onnxruntime not installed",
         }
 
     # EasyOCR
@@ -298,7 +298,7 @@ def probe_available() -> dict[str, dict[str, Any]]:
     else:
         out["easyocr"] = {
             "available": False,
-            "error": "easyocr non installé (tire ~500 MB de PyTorch)",
+            "error": "easyocr not installed (pulls ~500 MB of PyTorch)",
         }
 
     return out

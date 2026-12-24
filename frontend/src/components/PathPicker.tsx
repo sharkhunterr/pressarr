@@ -89,8 +89,8 @@ export function PathPicker(props: Props) {
           className="shrink-0 border-zinc-700 text-zinc-200"
         >
           {browseOpen
-            ? t('pathPicker.close', 'Fermer')
-            : t('pathPicker.browse', 'Parcourir…')}
+            ? t('pathPicker.close')
+            : t('pathPicker.browse')}
         </Button>
       </div>
 
@@ -115,7 +115,7 @@ export function PathPicker(props: Props) {
           {listing.isPending && (
             <p className="flex items-center gap-2 p-2 text-xs text-zinc-500">
               <Loader2 className="size-3 animate-spin" />
-              {t('pathPicker.loading', 'Chargement…')}
+              {t('pathPicker.loading')}
             </p>
           )}
           {listing.isError && (
@@ -143,7 +143,7 @@ export function PathPicker(props: Props) {
               )}
               {listing.data.entries.length === 0 && (
                 <li className="p-2 text-xs text-zinc-500">
-                  {t('pathPicker.empty', '(aucun sous-dossier)')}
+                  {t('pathPicker.empty')}
                 </li>
               )}
               {listing.data.entries.map((entry) => {
@@ -168,10 +168,7 @@ export function PathPicker(props: Props) {
                       <span className="truncate">{entry.name}</span>
                       {entry.isMount && (
                         <span
-                          title={t(
-                            'pathPicker.mountHint',
-                            'Système de fichiers différent — probablement un volume Docker',
-                          )}
+                          title={t('pathPicker.mountHint')}
                           className="inline-flex items-center gap-0.5 rounded bg-violet-500/20 px-1.5 py-0.5 text-[9px] uppercase tracking-wider text-violet-300"
                         >
                           <HardDrive className="size-2.5" aria-hidden />
@@ -180,10 +177,7 @@ export function PathPicker(props: Props) {
                       )}
                       {!entry.isWritable && (
                         <span
-                          title={t(
-                            'pathPicker.readOnlyHint',
-                            'Pressarr ne peut pas écrire dans ce dossier',
-                          )}
+                          title={t('pathPicker.readOnlyHint')}
                           className="inline-flex items-center gap-0.5 rounded bg-amber-950/50 px-1.5 py-0.5 text-[9px] uppercase tracking-wider text-amber-400"
                         >
                           <Lock className="size-2.5" aria-hidden />
@@ -191,7 +185,7 @@ export function PathPicker(props: Props) {
                         </span>
                       )}
                       <span className="ml-auto shrink-0 text-[10px] text-zinc-500">
-                        {countLabel} {t('pathPicker.items', 'items')}
+                        {t('pathPicker.items', { count: count ?? 2, value: countLabel })}
                       </span>
                     </button>
                     <Button
@@ -204,7 +198,7 @@ export function PathPicker(props: Props) {
                       }}
                       className="h-7 shrink-0 text-[11px] text-violet-400 hover:bg-zinc-800 hover:text-violet-300"
                     >
-                      {t('pathPicker.pick', 'Choisir')}
+                      {t('pathPicker.pick')}
                     </Button>
                   </li>
                 )
@@ -224,7 +218,7 @@ export function PathPicker(props: Props) {
                 }}
                 className="w-full bg-violet-600 text-white hover:bg-violet-500"
               >
-                {t('pathPicker.pickCurrent', 'Choisir ce dossier :')}{' '}
+                {t('pathPicker.pickCurrent')}{' '}
                 <span className="ml-1 font-mono">{browsePath}</span>
               </Button>
             </div>

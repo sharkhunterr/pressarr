@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Loader2, Sparkles, X, Crop } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { AICropSelectorModal } from '@/components/AICropSelectorModal'
@@ -40,6 +41,7 @@ export function AIRefreshModal({
   issues,
   onDone,
 }: AIRefreshModalProps) {
+  const { t } = useTranslation()
   const [includeMetadata, setIncludeMetadata] = useState(true)
   const [includeAiText, setIncludeAiText] = useState(true)
   const [includeAiVision, setIncludeAiVision] = useState(true)
@@ -99,17 +101,17 @@ export function AIRefreshModal({
     onSuccess: (res) => {
       const skipped = res.skippedNoFile?.length ?? 0
       const bits = [
-        `${res.queued} issue(s) en file`,
-        skipped > 0 ? `${skipped} sautée(s) (pas de PDF)` : null,
+        t('aiRefresh.queued', { count: res.queued }),
+        skipped > 0 ? t('aiRefresh.skipped', { count: skipped }) : null,
       ].filter(Boolean).join(' · ')
       toast.success(
-        `IA lancée : ${bits}. Suis l'avancement dans la Queue.`,
+        t('aiRefresh.started', { details: bits }),
         { duration: 10000 },
       )
       onDone?.()
       onClose()
     },
-    onError: (e: Error) => toast.error(`Échec : ${e.message}`),
+    onError: (e: Error) => toast.error(t('aiRefresh.failed', { message: e.message })),
   })
 
   const canRun =
@@ -123,48 +125,48 @@ export function AIRefreshModal({
         <DialogHeader>
           <DialogTitle className="text-zinc-100 flex items-center gap-2">
             <Sparkles className="size-5 text-purple-400" />
-            Refresh avec IA — {magazineTitle}
+            {t('aiRefresh.title', { title: magazineTitle })}
           </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-5 overflow-y-auto flex-1 pr-1">
-          {/* --- Étapes du pipeline ------------------------------ */}
+          {/* --- Pipeline steps ------------------------------ */}
           <div className="space-y-2">
             <div className="text-xs uppercase tracking-wide text-zinc-500">
-              Étapes du pipeline
+              {t('aiRefresh.pipelineSteps')}
             </div>
             <SourceRow
               step="1"
-              label="Métadonnées classiques"
-              hint="Google Books, Internet Archive, Anna's Archive — sources externes déterministes."
+              label={t('aiRefresh.metadataLabel')}
+              hint={t('aiRefresh.metadataHint')}
               checked={includeMetadata}
               onChange={setIncludeMetadata}
             />
             <SourceRow
               step="2"
-              label="Analyse IA du nom torrent"
-              hint="Extrait titre / N° / date depuis le nom de fichier avec le LLM texte. Si l'IA texte est désactivée en Settings, un parser Python prend le relais."
+              label={t('aiRefresh.aiTextLabel')}
+              hint={t('aiRefresh.aiTextHint')}
               checked={includeAiText}
               onChange={setIncludeAiText}
             />
             <SourceRow
               step="3"
-              label="OCR algorithmique (Python)"
-              hint="Tesseract / EasyOCR / RapidOCR — extraction déterministe des zones. Ne peut pas halluciner."
+              label={t('aiRefresh.pythonOcrLabel')}
+              hint={t('aiRefresh.pythonOcrHint')}
               checked={includePythonOcr}
               onChange={setIncludePythonOcr}
             />
             <SourceRow
               step="4"
-              label="OCR IA vision"
-              hint="LLM vision sur chaque zone. Prompt adapté au tag (number/date/title/issn/…)."
+              label={t('aiRefresh.visionLabel')}
+              hint={t('aiRefresh.visionHint')}
               checked={includeAiVision}
               onChange={setIncludeAiVision}
             />
             <SourceRow
               step="5"
-              label="Arbitrage IA (gros modèle)"
-              hint="Voit torrent + vision + python_ocr + candidats regex, tranche la valeur la plus réaliste par champ."
+              label={t('aiRefresh.arbiterLabel')}
+              hint={t('aiRefresh.arbiterHint')}
               checked={includeAiArbiter}
               onChange={setIncludeAiArbiter}
             />
@@ -173,19 +175,19 @@ export function AIRefreshModal({
           {/* --- Zone vision custom ------------------------------ */}
           <div className="space-y-2">
             <div className="text-xs uppercase tracking-wide text-zinc-500">
-              Zone d'analyse IA (vision)
+              {t('aiRefresh.zoneHeading')}
             </div>
             <div className="rounded border border-zinc-800 bg-zinc-900/40 p-3 flex items-center justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <div className="text-sm text-zinc-100">
                   {hasCustomCrop
-                    ? `${zoneCount} zone${zoneCount > 1 ? 's' : ''} définie${zoneCount > 1 ? 's' : ''}`
-                    : 'Aucune zone custom'}
+                    ? t('aiRefresh.zonesDefined', { count: zoneCount })
+                    : t('aiRefresh.noCustomZone')}
                 </div>
                 <div className="text-xs text-zinc-500">
                   {hasCustomCrop
-                    ? "L'IA vision analysera chaque zone séparément sur chaque couverture."
-                    : 'Sans zone : utilise le mode global (Settings → IA). Trace un ou plusieurs cadres pour cibler.'}
+                    ? t('aiRefresh.zonesUsed')
+                    : t('aiRefresh.zonesNone')}
                 </div>
               </div>
               <Button
@@ -195,7 +197,7 @@ export function AIRefreshModal({
                 disabled={!includeAiVision}
               >
                 <Crop className="size-4" />
-                {hasCustomCrop ? 'Modifier' : 'Définir'}
+                {hasCustomCrop ? t('common.edit') : t('aiRefresh.define')}
               </Button>
             </div>
           </div>
@@ -203,17 +205,17 @@ export function AIRefreshModal({
           {/* --- Autorité + cache -------------------------------- */}
           <div className="space-y-2">
             <div className="text-xs uppercase tracking-wide text-zinc-500">
-              Autorité
+              {t('aiRefresh.authority')}
             </div>
             <SourceRow
-              label="Appliquer les résultats"
-              hint="Sinon : dry-run — les runs sont archivés mais rien n'est écrit sur les issues"
+              label={t('aiRefresh.applyLabel')}
+              hint={t('aiRefresh.applyHint')}
               checked={applyResult}
               onChange={setApplyResult}
             />
             <SourceRow
-              label="Forcer une nouvelle analyse (bypass cache)"
-              hint="Sinon : si un run identique existe, le résultat est réutilisé (~0s au lieu de 3min)"
+              label={t('aiRefresh.forceLabel')}
+              hint={t('aiRefresh.forceHint')}
               checked={force}
               onChange={setForce}
             />
@@ -223,7 +225,10 @@ export function AIRefreshModal({
           <div>
             <div className="flex items-center justify-between mb-2">
               <div className="text-xs uppercase tracking-wide text-zinc-500">
-                Issues à réviser ({selectedIds.size} / {analysable.length})
+                {t('aiRefresh.issuesToReview', {
+                  selected: selectedIds.size,
+                  total: analysable.length,
+                })}
               </div>
               <button
                 type="button"
@@ -231,13 +236,13 @@ export function AIRefreshModal({
                 className="text-xs text-purple-400 hover:text-purple-300"
                 disabled={analysable.length === 0}
               >
-                {allSelected ? 'Tout désélectionner' : 'Tout sélectionner'}
+                {allSelected ? t('aiRefresh.deselectAll') : t('aiRefresh.selectAll')}
               </button>
             </div>
 
             {analysable.length === 0 ? (
               <p className="text-sm text-zinc-500 italic px-2 py-3">
-                Aucune issue avec fichier disponible.
+                {t('aiRefresh.noIssues')}
               </p>
             ) : (
               <div className="rounded border border-zinc-800 divide-y divide-zinc-800 max-h-64 overflow-y-auto">
@@ -277,9 +282,7 @@ export function AIRefreshModal({
           {/* --- Warning --------------------------------------- */}
           {includeAiVision && selectedIds.size > 5 && (
             <div className="rounded border border-amber-800/40 bg-amber-950/20 p-3 text-xs text-amber-300">
-              ⚠ IA vision sur {selectedIds.size} issues peut prendre
-              plusieurs minutes (5-60 s par PDF selon ton hardware Ollama).
-              La progression est visible dans la Queue.
+              {t('aiRefresh.visionWarning', { count: selectedIds.size })}
             </div>
           )}
         </div>
@@ -287,7 +290,7 @@ export function AIRefreshModal({
         <DialogFooter className="pt-4 border-t border-zinc-800">
           <Button variant="outline" onClick={onClose} disabled={mutation.isPending}>
             <X className="size-4" />
-            Annuler
+            {t('common.cancel')}
           </Button>
           <Button onClick={() => mutation.mutate()} disabled={!canRun}>
             {mutation.isPending ? (
@@ -295,7 +298,7 @@ export function AIRefreshModal({
             ) : (
               <Sparkles className="size-4" />
             )}
-            Lancer sur {selectedIds.size} issue{selectedIds.size !== 1 && 's'}
+            {t('aiRefresh.run', { count: selectedIds.size })}
           </Button>
         </DialogFooter>
       </DialogContent>

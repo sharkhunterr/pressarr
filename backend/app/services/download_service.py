@@ -427,12 +427,12 @@ async def grab_release(
                     activity_id,
                     payload_patch={
                         "download_id": download_id,
-                        "message": f"Envoyé à {client_record.name}",
+                        "message": f"Sent to {client_record.name}",
                     },
                 )
                 await _asvc.mark_done(
                     activity_id,
-                    hint=f"Envoyé à {client_record.name} (download_id={download_id})",
+                    hint=f"Sent to {client_record.name} (download_id={download_id})",
                 )
             except Exception:
                 logger.debug("Activity finalize (grab done) failed", exc_info=True)
@@ -546,7 +546,7 @@ async def grab_pack_release(
                 )
                 await _asvc.mark_done(
                     activity_id,
-                    hint=f"Envoyé à {client_record.name} — attend fin téléchargement puis dispatch",
+                    hint=f"Sent to {client_record.name} — waiting for the download to finish, then dispatch",
                 )
                 logger.info(
                     "Pack grab activity id=%s marked done (download_id=%s)",
@@ -792,7 +792,7 @@ async def _mirror_download_to_activity(item, cfg: dict) -> None:
     if item.status == "completed":
         try:
             await _asvc.mark_done(
-                aid, hint=f"{item.name} — attend import"
+                aid, hint=f"{item.name} — awaiting import"
             )
         except Exception:
             logger.debug("mark_done download failed", exc_info=True)
@@ -1036,7 +1036,7 @@ async def _process_pack_download(
             pack_id=pack_id,
             details=(
                 f"Pack dispatch: {stats['auto_imported']}/{stats['files']} "
-                f"auto-importés · {stats['pending_user']} en attente"
+                f"auto-imported · {stats['pending_user']} pending"
             ),
             data={
                 "pack_id": pack_id,

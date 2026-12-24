@@ -15,6 +15,8 @@
  * Le composant ne fait aucune requête réseau — juste render un
  * WantedSearchResultDTO passé en prop.
  */
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 
 // Ré-exporte les types depuis le module dédié pour que les callers
 // n'aient qu'un seul import.
@@ -56,23 +58,23 @@ function scoreColor(score: number): string {
   return 'text-zinc-500'
 }
 
-function verdictBadge(verdict: string): { label: string; cls: string } {
+function verdictBadge(verdict: string, t: TFunction): { label: string; cls: string } {
   switch (verdict) {
     case 'picked':
-      return { label: 'IA ✓', cls: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' }
+      return { label: t('wantedSearch.aiPicked'), cls: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' }
     case 'vetoed':
-      return { label: 'IA veto', cls: 'bg-red-500/20 text-red-300 border border-red-500/30' }
+      return { label: t('wantedSearch.aiVetoed'), cls: 'bg-red-500/20 text-red-300 border border-red-500/30' }
     case 'not_picked':
-      return { label: 'IA –', cls: 'bg-zinc-800 text-zinc-400 border border-zinc-700' }
+      return { label: t('wantedSearch.aiNotPicked'), cls: 'bg-zinc-800 text-zinc-400 border border-zinc-700' }
     case 'skipped':
     default:
-      return { label: 'IA off', cls: 'bg-zinc-900 text-zinc-500 border border-zinc-800' }
+      return { label: t('wantedSearch.aiOff'), cls: 'bg-zinc-900 text-zinc-500 border border-zinc-800' }
   }
 }
 
-function rulesBadge(verdict: string): { label: string; cls: string } | null {
-  if (verdict === 'excluded') return { label: 'exclu', cls: 'bg-red-500/20 text-red-300 border border-red-500/30' }
-  if (verdict === 'included') return { label: 'inclus', cls: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' }
+function rulesBadge(verdict: string, t: TFunction): { label: string; cls: string } | null {
+  if (verdict === 'excluded') return { label: t('wantedSearch.excluded'), cls: 'bg-red-500/20 text-red-300 border border-red-500/30' }
+  if (verdict === 'included') return { label: t('wantedSearch.included'), cls: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' }
   return null
 }
 
@@ -81,6 +83,7 @@ export interface WantedSearchDetailProps {
 }
 
 export function WantedSearchDetail({ data }: WantedSearchDetailProps) {
+  const { t } = useTranslation()
   const candidates = (data.candidates as WantedSearchCandidate[]) || []
   const winner = data.winner as WantedSearchWinner | null | undefined
   const totals = data.totals as {
@@ -158,7 +161,7 @@ export function WantedSearchDetail({ data }: WantedSearchDetailProps) {
             </span>
             {winnerResolved.auto_grab_eligible && (
               <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                éligible auto-grab
+                {t('wantedSearch.autoGrabEligible')}
               </span>
             )}
           </div>
@@ -166,10 +169,10 @@ export function WantedSearchDetail({ data }: WantedSearchDetailProps) {
           {winnerResolved.indexer && (
             <div className="text-xs text-zinc-500 mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
               <span>indexer: {winnerResolved.indexer}</span>
-              <span>qualité: {winnerResolved.quality}</span>
+              <span>{t('wantedSearch.qualityValue', { quality: winnerResolved.quality })}</span>
               <span>python: {winnerResolved.python_score.toFixed(1)}</span>
               <span>
-                IA: {winnerResolved.ai_verdict}
+                {t('wantedSearch.aiValue', { verdict: winnerResolved.ai_verdict })}
                 {winnerResolved.ai_confidence != null
                   ? ` (${(winnerResolved.ai_confidence * 100).toFixed(0)}%)`
                   : ''}
@@ -180,12 +183,12 @@ export function WantedSearchDetail({ data }: WantedSearchDetailProps) {
       )}
       {!winnerResolved && candidates.length > 0 && (
         <div className="rounded border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-200">
-          Aucun winner (tous les candidats ont été filtrés par rules/blocklist).
+          {t('wantedSearch.noWinnerFiltered')}
         </div>
       )}
       {!winnerResolved && candidates.length === 0 && (
         <div className="rounded border border-zinc-800 bg-zinc-900/40 p-3 text-xs text-zinc-500">
-          Aucun candidat trouvé sur les indexers.
+          {t('wantedSearch.noCandidateOnIndexers')}
         </div>
       )}
 
@@ -193,7 +196,7 @@ export function WantedSearchDetail({ data }: WantedSearchDetailProps) {
       {Array.isArray(data.queries) && (data.queries as string[]).length > 0 && (
         <div className="rounded border border-zinc-800 bg-zinc-900/40 p-2.5">
           <div className="text-[10px] uppercase tracking-wide text-zinc-500 mb-1.5">
-            Queries envoyées à Prowlarr ({(data.queries as string[]).length})
+            {t('wantedSearch.queriesSent', { total: (data.queries as string[]).length })}
           </div>
           <div className="flex flex-wrap gap-1">
             {(data.queries as string[]).map((q, i) => (
@@ -210,15 +213,15 @@ export function WantedSearchDetail({ data }: WantedSearchDetailProps) {
 
       {/* Stats pipeline */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-        <StatTile label="Bruts" value={totalsResolved?.raw ?? 0} />
-        <StatTile label="Après rules" value={totalsResolved?.after_rules ?? 0} />
-        <StatTile label="Actifs" value={totalsResolved?.after_blocklist ?? 0} />
+        <StatTile label={t('wantedSearch.statRaw')} value={totalsResolved?.raw ?? 0} />
+        <StatTile label={t('wantedSearch.statAfterRules')} value={totalsResolved?.after_rules ?? 0} />
+        <StatTile label={t('wantedSearch.statActive')} value={totalsResolved?.after_blocklist ?? 0} />
         <StatTile
-          label="Date match"
+          label={t('wantedSearch.statDateMatch')}
           value={totalsResolved?.after_date_match ?? 0}
         />
         <StatTile
-          label="Durée"
+          label={t('wantedSearch.statDuration')}
           value={elapsed != null ? `${(elapsed / 1000).toFixed(1)}s` : '—'}
         />
       </div>
@@ -226,38 +229,38 @@ export function WantedSearchDetail({ data }: WantedSearchDetailProps) {
       {/* IA + auto-grab */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <div className="rounded border border-zinc-800 bg-zinc-900/40 p-2.5 text-xs">
-          <div className="text-zinc-500 uppercase tracking-wide mb-1">IA ranker</div>
+          <div className="text-zinc-500 uppercase tracking-wide mb-1">{t('wantedSearch.aiRanker')}</div>
           {aiResolved?.used ? (
             <div className="space-y-0.5">
               <div className="text-zinc-200">
-                Actif · mode <span className="font-mono">{aiResolved.mode ?? '?'}</span>
+                {t('wantedSearch.activeMode')} <span className="font-mono">{aiResolved.mode ?? '?'}</span>
               </div>
               {aiResolved.run_id != null && (
                 <div className="text-zinc-500 font-mono">run #{aiResolved.run_id}</div>
               )}
             </div>
           ) : (
-            <div className="text-zinc-500">Désactivée ou skippée (≤ 1 candidat)</div>
+            <div className="text-zinc-500">{t('wantedSearch.aiSkipped')}</div>
           )}
         </div>
         <div className="rounded border border-zinc-800 bg-zinc-900/40 p-2.5 text-xs">
           <div className="text-zinc-500 uppercase tracking-wide mb-1">Auto-grab</div>
           <div className="space-y-0.5">
             <div className="text-zinc-400">
-              Seuil{' '}
+              {t('wantedSearch.threshold')}{' '}
               <span className="font-mono">
                 {autoGrabResolved?.threshold?.toFixed(0) ?? '78'}%
               </span>
               {' · '}
               {autoGrabResolved?.eligible ? (
-                <span className="text-emerald-400">éligible</span>
+                <span className="text-emerald-400">{t('wantedSearch.eligible')}</span>
               ) : (
-                <span className="text-zinc-500">sous seuil</span>
+                <span className="text-zinc-500">{t('wantedSearch.belowThreshold')}</span>
               )}
             </div>
             {autoGrabResolved?.attempted && (
               <div className={autoGrabResolved.success ? 'text-emerald-400' : 'text-red-400'}>
-                {autoGrabResolved.success ? '✓ grab réussi' : '✕ grab échoué'}
+                {autoGrabResolved.success ? t('wantedSearch.grabSucceeded') : t('wantedSearch.grabFailed')}
                 {autoGrabResolved.message && (
                   <span className="text-zinc-500 ml-1 font-mono text-[10px]">
                     {autoGrabResolved.message}
@@ -273,26 +276,26 @@ export function WantedSearchDetail({ data }: WantedSearchDetailProps) {
       {active.length > 0 && (
         <div>
           <h4 className="text-xs font-medium text-zinc-400 uppercase tracking-wide mb-2">
-            Candidats ({active.length})
+            {t('wantedSearch.candidates', { total: active.length })}
           </h4>
           <div className="rounded border border-zinc-800 overflow-hidden overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
                 <tr className="bg-zinc-900/50 text-zinc-500">
-                  <th className="text-left px-2 py-1.5 font-medium">Titre</th>
+                  <th className="text-left px-2 py-1.5 font-medium">{t('wantedSearch.colTitle')}</th>
                   <th className="text-left px-2 py-1.5 font-medium">Indexer</th>
-                  <th className="text-left px-2 py-1.5 font-medium">Qualité</th>
+                  <th className="text-left px-2 py-1.5 font-medium">{t('historyDetail.quality')}</th>
                   <th className="text-right px-2 py-1.5 font-medium">Seeds</th>
                   <th className="text-right px-2 py-1.5 font-medium">Python</th>
                   <th className="text-center px-2 py-1.5 font-medium">Rules</th>
-                  <th className="text-center px-2 py-1.5 font-medium">IA</th>
+                  <th className="text-center px-2 py-1.5 font-medium">{t('wantedSearch.colAi')}</th>
                   <th className="text-right px-2 py-1.5 font-medium">Final %</th>
                 </tr>
               </thead>
               <tbody>
                 {active.map((c, i) => {
-                  const vb = verdictBadge(c.ai_verdict)
-                  const rb = rulesBadge(c.rules_verdict)
+                  const vb = verdictBadge(c.ai_verdict, t)
+                  const rb = rulesBadge(c.rules_verdict, t)
                   return (
                     <tr
                       key={c.guid || i}
@@ -304,7 +307,7 @@ export function WantedSearchDetail({ data }: WantedSearchDetailProps) {
                         className="px-2 py-1.5 text-zinc-200 max-w-[280px] truncate"
                         title={
                           c.matched_queries && c.matched_queries.length > 0
-                            ? `${c.title}\n\nRemonté via :\n${c.matched_queries.map((q) => `  • ${q}`).join('\n')}`
+                            ? `${c.title}\n\n${t('wantedSearch.foundVia')}\n${c.matched_queries.map((q) => `  • ${q}`).join('\n')}`
                             : c.title
                         }
                       >
@@ -360,14 +363,14 @@ export function WantedSearchDetail({ data }: WantedSearchDetailProps) {
       {dropped.length > 0 && (
         <div>
           <h4 className="text-xs font-medium text-zinc-500 uppercase tracking-wide mb-2">
-            Rejetés ({dropped.length})
+            {t('wantedSearch.rejected', { total: dropped.length })}
           </h4>
           <div className="rounded border border-zinc-800/60 overflow-hidden overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
                 <tr className="bg-zinc-950 text-zinc-600">
-                  <th className="text-left px-2 py-1.5 font-medium">Titre</th>
-                  <th className="text-left px-2 py-1.5 font-medium">Raison</th>
+                  <th className="text-left px-2 py-1.5 font-medium">{t('wantedSearch.colTitle')}</th>
+                  <th className="text-left px-2 py-1.5 font-medium">{t('historyDetail.reason')}</th>
                   <th className="text-right px-2 py-1.5 font-medium">Python</th>
                 </tr>
               </thead>

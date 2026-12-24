@@ -50,10 +50,10 @@ const CLASS: Record<DayState, string> = {
   weekend: 'bg-purple-900/50 border-purple-600 text-purple-200',
 }
 
-const LABEL: Record<DayState, string> = {
-  neutral: 'jour normal (publie)',
-  excluded: 'exclu (pas d\'édition)',
-  weekend: 'regroupé dans l\'édition weekend',
+const LABEL_KEY: Record<DayState, string> = {
+  neutral: 'weekdaySelector.hintNormal',
+  excluded: 'weekdaySelector.hintExcluded',
+  weekend: 'weekdaySelector.hintWeekend',
 }
 
 export function WeekdaySelector({ excluded, weekend, onChange }: Props) {
@@ -84,7 +84,7 @@ export function WeekdaySelector({ excluded, weekend, onChange }: Props) {
               key={day}
               type="button"
               onClick={() => handleClick(day)}
-              title={LABEL[s]}
+              title={t(LABEL_KEY[s])}
               className={`px-2 py-1 text-xs rounded border transition-colors ${CLASS[s]}`}
             >
               {t(key)}
@@ -95,17 +95,17 @@ export function WeekdaySelector({ excluded, weekend, onChange }: Props) {
       <div className="flex flex-wrap gap-3 text-xs text-zinc-500">
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-block w-2 h-2 rounded bg-zinc-700" />
-          normal
+          {t('weekdaySelector.legendNormal')}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-block w-2 h-2 rounded bg-red-700" />
-          exclu (pas d'édition)
+          {t('weekdaySelector.legendExcluded')}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-block w-2 h-2 rounded bg-purple-600" />
-          weekend (édition combinée)
+          {t('weekdaySelector.legendWeekend')}
         </span>
-        <span className="italic opacity-60">clic pour cycler</span>
+        <span className="italic opacity-60">{t('weekdaySelector.legendCycle')}</span>
       </div>
     </div>
   )

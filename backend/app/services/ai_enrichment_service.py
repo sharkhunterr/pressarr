@@ -339,11 +339,11 @@ def _is_vision_garbage(vision_out: dict[str, Any]) -> tuple[bool, str]:
     blob_upper = blob.upper()
     for ph in _VISION_PLACEHOLDER_TOKENS:
         if ph.upper() in blob_upper:
-            return True, f"placeholder recopié ({ph})"
+            return True, f"copied placeholder ({ph})"
 
     # 2. HTML/XML tags : jamais légitime en OCR.
     if _HTML_TAG_RE.search(blob):
-        return True, "balise HTML/XML dans le texte OCR"
+        return True, "HTML/XML tag in the OCR text"
 
     ctrl = 0
     weird_sym = 0
@@ -406,16 +406,16 @@ def _is_vision_garbage(vision_out: dict[str, Any]) -> tuple[bool, str]:
     if total == 0:
         return False, ""
     if pua > 0:
-        return True, f"{pua} caractère(s) Private Use Area"
+        return True, f"{pua} Private Use Area character(s)"
     if ctrl > 3:
-        return True, f"{ctrl} caractères de contrôle"
+        return True, f"{ctrl} control characters"
     if foreign_script > 0:
-        return True, f"caractère(s) script étranger ({foreign_sample!r})"
+        return True, f"foreign-script character(s) ({foreign_sample!r})"
     if weird_sym > 0:
-        return True, f"{weird_sym} symbole(s) technique(s)/dingbat"
+        return True, f"{weird_sym} technical/dingbat symbol(s)"
     ratio = non_latin / total
     if ratio > 0.15 and non_latin > 3:
-        return True, f"{non_latin}/{total} chars hors latin ({ratio:.0%})"
+        return True, f"{non_latin}/{total} non-Latin chars ({ratio:.0%})"
     return False, ""
 
 
@@ -1292,7 +1292,7 @@ class AIEnrichmentService:
         if not force:
             cached = await self._lookup_cache(magazine_id, pdfhash)
             if cached is not None:
-                cb("cache", "hit — utilisation du dernier résultat validé")
+                cb("cache", "hit — using the last validated result")
                 return EnrichmentResult(
                     final=cached["final"],
                     applied_mode="cache_hit",
@@ -1337,13 +1337,13 @@ class AIEnrichmentService:
         try:
             freed = await self._ollama.free_vram_for(needed)
             if freed:
-                cb("switch", f"VRAM libérée (modèles concurrents : {', '.join(freed)})")
+                cb("switch", f"VRAM freed (competing models: {', '.join(freed)})")
         except Exception as exc:  # noqa: BLE001
             logger.warning("VRAM free step failed non-fatally: %s", exc)
 
         # --- 1. Torrent-name LLM (skippé si modèle absent/désactivé) --
         if torrent_available:
-            cb("text", f"Analyse nom torrent avec {torrent_model}")
+            cb("text", f"Analysing torrent name with {torrent_model}")
             text_result, text_step = await self._call_json(
                 model=torrent_model,
                 prompt=(
@@ -1376,7 +1376,7 @@ class AIEnrichmentService:
                 "error": None,
                 "elapsed_ms": 0,
             })
-            cb("text", "Parser natif (IA texte désactivée)")
+            cb("text", "Native parser (text AI disabled)")
 
         # --- Guard 2 : vision available? ------------------------
         vision_outputs: list[dict[str, Any]] = []
@@ -1386,11 +1386,11 @@ class AIEnrichmentService:
             and cfg.ai_enrichment_vision_pages
         )
         if pdf_path is None:
-            cb("skip", "Pas de PDF fourni — enrichissement texte seul")
+            cb("skip", "No PDF provided — text-only enrichment")
         elif cfg.ai_vision_model not in available:
-            cb("skip", f"Modèle vision '{cfg.ai_vision_model}' absent — texte seul")
+            cb("skip", f"Vision model '{cfg.ai_vision_model}' missing — text only")
         elif not cfg.ai_enrichment_vision_pages:
-            cb("skip", "Aucune page vision configurée — texte seul")
+            cb("skip", "No vision page configured — text only")
 
         # Source 3 déterministe (Python OCR) : collectée en parallèle
         # logique du vision LLM sur les MÊMES crops. Redondance qui
@@ -1406,7 +1406,7 @@ class AIEnrichmentService:
 
         if has_vision:
             # --- 2. Switch : unload text, load vision ---------
-            cb("switch", f"Chargement modèle vision {vision_model}…")
+            cb("switch", f"Loading vision model {vision_model}…")
             await self._ollama.unload_model(torrent_model)
 
             pages = cfg.ai_enrichment_vision_pages or [1]
@@ -1629,7 +1629,7 @@ class AIEnrichmentService:
                         })
 
             # --- 4. Switch back to text model for arbiter -----
-            cb("switch", f"Rechargement modèle arbitre {arbiter_model}…")
+            cb("switch", f"Reloading arbiter model {arbiter_model}…")
             await self._ollama.unload_model(vision_model)
 
         # --- 5. Arbitrage hybride : Python propose, LLM tranche ---
@@ -1641,7 +1641,7 @@ class AIEnrichmentService:
         #   c) Post-validation Python : force torrent-primary sur les
         #      champs non-null torrent (l'IA ne peut PAS écraser)
         if vision_outputs or pyocr_outputs:
-            cb("arbiter", "Analyse Python + arbitrage IA")
+            cb("arbiter", "Python analysis + AI arbitration")
             arb_start = time.monotonic()
 
             # a) Python propose ses candidats depuis raw_text vision
@@ -2145,8 +2145,8 @@ class AIEnrichmentService:
                     magazine_id=row.magazine_id,
                     issue_id=row.issue_id,
                     details=(
-                        f"IA enrichissement · {status} · "
-                        f"{len(step_summary)} étape(s) · {elapsed_ms}ms"
+                        f"AI enrichment · {status} · "
+                        f"{len(step_summary)} step(s) · {elapsed_ms}ms"
                     ),
                     data={
                         "run_id": run_id,

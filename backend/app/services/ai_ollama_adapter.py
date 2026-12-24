@@ -279,9 +279,9 @@ def _describe_bad_response(raw: str) -> str:
     trimmed = _trim_repetition_tail(raw, min_len=8, min_reps=4)
     if trimmed != raw and len(trimmed) < len(raw) * 0.5:
         return (
-            "Vision loop détectée (le modèle a répété la même chaîne "
-            "sans jamais fermer le JSON). Prompt/zone à revoir. "
-            f"Prefix : {snippet}"
+            "Vision loop detected (the model repeated the same string "
+            "without ever closing the JSON). Check the prompt/zone. "
+            f"Prefix: {snippet}"
         )
     return f"Ollama response was not valid JSON: {snippet}"
 

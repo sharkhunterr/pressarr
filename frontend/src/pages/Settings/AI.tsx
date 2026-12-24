@@ -10,7 +10,7 @@ import {
   Info,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 
 import {
   getAISettings,
@@ -138,11 +138,11 @@ export default function AISettingsPage() {
     mutationFn: (payload: Partial<AISettings>) => saveAISettings(payload),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['aiSettings'] })
-      toast.success('Paramètres IA enregistrés')
+      toast.success(t('aiSettings.saved'))
       // Pas de re-probe automatique — l'utilisateur clique
       // « Test » s'il veut vérifier après un changement d'URL.
     },
-    onError: (e: Error) => toast.error(`Erreur: ${e.message}`),
+    onError: (e: Error) => toast.error(t('aiSettings.saveError', { message: e.message })),
   })
 
   function commit() {
@@ -160,7 +160,7 @@ export default function AISettingsPage() {
 
   if (isLoading) {
     return (
-      <div className="p-4 lg:p-8 text-zinc-400">Chargement…</div>
+      <div className="p-4 lg:p-8 text-zinc-400">{t('common.loading')}</div>
     )
   }
 
@@ -185,12 +185,12 @@ export default function AISettingsPage() {
         <div className="flex items-center gap-3">
           <Sparkles className="size-6 text-purple-400" />
           <h1 className="text-2xl font-bold text-zinc-100">
-            Intelligence Artificielle
+            {t('aiSettings.title')}
           </h1>
           <ExperimentalBadge />
           {isDirty && (
             <span className="text-xs px-2 py-0.5 rounded border border-amber-500/40 bg-amber-500/10 text-amber-300 animate-pulse">
-              modifications non sauvegardées
+              {t('aiSettings.unsaved')}
             </span>
           )}
         </div>
@@ -205,14 +205,12 @@ export default function AISettingsPage() {
           ) : (
             <Save className="size-4" />
           )}
-          Enregistrer
+          {t('common.save')}
         </Button>
       </div>
 
       <p className="text-sm text-zinc-400 mb-6">
-        Enrichissement automatique des métadonnées via un LLM local
-        (Ollama) et ranking des résultats de recherche. Toutes les
-        données restent chez toi.
+        {t('aiSettings.intro')}
       </p>
 
       <div className="mb-6">
@@ -223,12 +221,12 @@ export default function AISettingsPage() {
         {/* --- Ollama connection ------------------------------ */}
         <Card className="bg-zinc-950 border-zinc-800">
           <CardHeader>
-            <CardTitle className="text-zinc-100">Serveur Ollama</CardTitle>
+            <CardTitle className="text-zinc-100">{t('aiSettings.ollamaServer')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-1.5">
               <label className="text-sm font-medium text-zinc-300">
-                URL du serveur
+                {t('aiSettings.serverUrl')}
               </label>
               <Input
                 value={local.ollamaUrl}
@@ -237,16 +235,16 @@ export default function AISettingsPage() {
                 className="bg-zinc-900 border-zinc-700 text-zinc-100"
               />
               <p className="text-xs text-zinc-500">
-                Les modèles doivent être installés avec{' '}
-                <code className="text-zinc-300 bg-zinc-900 px-1 py-0.5 rounded">
-                  ollama pull &lt;nom&gt;
-                </code>
+                <Trans
+                  i18nKey="aiSettings.pullHint"
+                  components={{ code: <code className="text-zinc-300 bg-zinc-900 px-1 py-0.5 rounded" /> }}
+                />
               </p>
             </div>
 
             <div className="grid gap-1.5">
               <label className="text-sm font-medium text-zinc-300">
-                Timeout par appel (secondes)
+                {t('aiSettings.timeout')}
               </label>
               <Input
                 type="number"
@@ -269,7 +267,7 @@ export default function AISettingsPage() {
                 ) : (
                   <FlaskConical className="size-4" />
                 )}
-                Tester la connexion
+                {t('aiSettings.testConnection')}
               </Button>
 
               {probe && (
@@ -278,15 +276,16 @@ export default function AISettingsPage() {
                     <>
                       <CheckCircle2 className="size-4 text-emerald-400" />
                       <span className="text-zinc-300">
-                        {models.length} modèle{models.length !== 1 && 's'} détecté
-                        {models.length !== 1 && 's'}
+                        {t('aiSettings.modelsDetected', { count: models.length })}
                       </span>
                     </>
                   ) : (
                     <>
                       <XCircle className="size-4 text-rose-400" />
                       <span className="text-zinc-300">
-                        Injoignable — {probe.error ?? 'aucune réponse'}
+                        {t('aiSettings.unreachable', {
+                          error: probe.error ?? t('aiSettings.noResponse'),
+                        })}
                       </span>
                     </>
                   )}
@@ -297,7 +296,7 @@ export default function AISettingsPage() {
             {reachable && models.length > 0 && (
               <div className="rounded border border-zinc-800 bg-zinc-900/40 p-3">
                 <div className="text-xs uppercase tracking-wide text-zinc-500 mb-2">
-                  Modèles disponibles
+                  {t('aiSettings.availableModels')}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {models.map((m) => (
@@ -319,7 +318,7 @@ export default function AISettingsPage() {
           <CardHeader>
             <div className="flex items-center justify-between">
               <CardTitle className="text-zinc-100">
-                Enrichissement des métadonnées
+                {t('aiSettings.enrichmentTitle')}
               </CardTitle>
               <Switch
                 checked={local.enrichmentEnabled}
@@ -331,14 +330,13 @@ export default function AISettingsPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-xs text-zinc-500 -mt-2">
-              Pipeline séquentiel : nom du torrent → LLM texte → OCR
-              vision de la couverture → arbitre qui fusionne.
+              {t('aiSettings.pipeline')}
             </p>
 
             <div className="grid sm:grid-cols-2 gap-4">
               <div className="grid gap-1.5">
                 <label className="text-sm font-medium text-zinc-300">
-                  Modèle par défaut (fallback)
+                  {t('aiSettings.defaultModel')}
                 </label>
                 <ModelSelect
                   value={local.textModel}
@@ -347,13 +345,12 @@ export default function AISettingsPage() {
                   placeholder="mistral:7b"
                 />
                 <p className="text-xs text-zinc-500">
-                  Utilisé pour l'analyse torrent et l'arbitre quand les
-                  champs par-étape ci-dessous restent vides.
+                  {t('aiSettings.defaultModelHint')}
                 </p>
               </div>
               <div className="grid gap-1.5">
                 <label className="text-sm font-medium text-zinc-300">
-                  Modèle vision (OCR couverture)
+                  {t('aiSettings.visionModel')}
                 </label>
                 <ModelSelect
                   value={local.visionModel}
@@ -371,7 +368,7 @@ export default function AISettingsPage() {
             <div className="grid sm:grid-cols-2 gap-4">
               <div className="grid gap-1.5">
                 <label className="text-sm font-medium text-zinc-300">
-                  Modèle « analyse nom torrent » (override)
+                  {t('aiSettings.torrentModel')}
                 </label>
                 <OverrideModelSelect
                   value={local.torrentModel}
@@ -380,13 +377,12 @@ export default function AISettingsPage() {
                   fallback={local.textModel}
                 />
                 <p className="text-xs text-zinc-500">
-                  Peut rester « défaut ». Tâche courte, un modèle
-                  rapide suffit (mistral:7b).
+                  {t('aiSettings.torrentModelHint')}
                 </p>
               </div>
               <div className="grid gap-1.5">
                 <label className="text-sm font-medium text-zinc-300">
-                  Modèle « arbiter » (override)
+                  {t('aiSettings.arbiterModel')}
                 </label>
                 <OverrideModelSelect
                   value={local.arbiterModel}
@@ -395,9 +391,7 @@ export default function AISettingsPage() {
                   fallback={local.textModel}
                 />
                 <p className="text-xs text-zinc-500">
-                  Voit toutes les sources et tranche. Un « gros »
-                  modèle (qwen3:8b, gemma3:12b) donne un meilleur
-                  arbitrage.
+                  {t('aiSettings.arbiterModelHint')}
                 </p>
               </div>
             </div>
@@ -405,7 +399,7 @@ export default function AISettingsPage() {
             <div className="grid sm:grid-cols-2 gap-4">
               <div className="grid gap-1.5">
                 <label className="text-sm font-medium text-zinc-300">
-                  Autorité — que fait l'IA de son résultat
+                  {t('aiSettings.authority')}
                 </label>
                 <Select
                   value={local.enrichmentMode}
@@ -418,20 +412,20 @@ export default function AISettingsPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="remplace">
-                      Remplace — écrase les valeurs existantes
+                      {t('aiSettings.modeReplace')}
                     </SelectItem>
                     <SelectItem value="complete">
-                      Complète — remplit uniquement les champs vides
+                      {t('aiSettings.modeComplete')}
                     </SelectItem>
                     <SelectItem value="propose">
-                      Propose — validation manuelle requise
+                      {t('aiSettings.modePropose')}
                     </SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="grid gap-1.5">
                 <label className="text-sm font-medium text-zinc-300">
-                  Pages à envoyer au vision
+                  {t('aiSettings.visionPages')}
                 </label>
                 <Input
                   value={pagesStr}
@@ -440,9 +434,7 @@ export default function AISettingsPage() {
                   className="bg-zinc-900 border-zinc-700 text-zinc-100"
                 />
                 <p className="text-xs text-zinc-500">
-                  Séparé par virgules. Négatif = compte depuis la fin
-                  (<code>-1</code> = dernière page). Ex.{' '}
-                  <code>1, -1</code> = couverture + dos.
+                  <Trans i18nKey="aiSettings.visionPagesHint" components={{ code: <code /> }} />
                 </p>
               </div>
             </div>
@@ -451,7 +443,7 @@ export default function AISettingsPage() {
                 différent. L'user choisit selon son cas. */}
             <div className="grid gap-1.5">
               <label className="text-sm font-medium text-zinc-300">
-                Zone envoyée au vision LLM
+                {t('aiSettings.cropArea')}
               </label>
               <Select
                 value={local.enrichmentVisionCrop}
@@ -464,25 +456,21 @@ export default function AISettingsPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="full">
-                    Page entière — safe pour tout, moins précis
+                    {t('aiSettings.cropFull')}
                   </SelectItem>
                   <SelectItem value="top">
-                    Haut 45 % — quotidiens FR (L'Équipe, Le Figaro, Le Monde)
+                    {t('aiSettings.cropTop')}
                   </SelectItem>
                   <SelectItem value="bottom">
-                    Bas 45 % — rare
+                    {t('aiSettings.cropBottom')}
                   </SelectItem>
                   <SelectItem value="top_bottom">
-                    Haut + Bas (2 appels) — robuste, plus lent
+                    {t('aiSettings.cropTopBottom')}
                   </SelectItem>
                 </SelectContent>
               </Select>
               <p className="text-xs text-zinc-500">
-                Le layout diffère par magazine : les quotidiens FR ont le
-                N° sous le titre (haut), certains mensuels (GEO, Sciences &
-                Vie) ont le N° en pied de couverture. Le mode{' '}
-                <code>top_bottom</code> couvre les deux mais double le
-                temps d'inférence.
+                <Trans i18nKey="aiSettings.cropHint" components={{ code: <code /> }} />
               </p>
             </div>
 
@@ -499,12 +487,12 @@ export default function AISettingsPage() {
             <div className="grid gap-2">
               <div className="flex items-center justify-between">
                 <label className="text-sm font-medium text-zinc-300">
-                  Skip vision si Python OCR ≥ N caractères
+                  {t('aiSettings.skipVision')}
                 </label>
                 <span className="text-xs font-mono text-purple-300">
                   {local.visionSkipIfPyocrGe === 0
-                    ? 'jamais'
-                    : `${local.visionSkipIfPyocrGe} chars`}
+                    ? t('aiSettings.never')
+                    : t('aiSettings.chars', { count: local.visionSkipIfPyocrGe })}
                 </span>
               </div>
               <input
@@ -522,12 +510,7 @@ export default function AISettingsPage() {
                 className="w-full h-1.5 accent-purple-500 bg-zinc-800 rounded-full"
               />
               <p className="text-xs text-zinc-500">
-                Quand Python OCR renvoie un texte de qualité (≥ N chars
-                nettoyés) pour une zone, on skip la vision LLM sur cette
-                même zone. Économise 30-120 s/zone quand minicpm-v bruite
-                sur des crops que Tesseract sait déjà lire (Prix, Date,
-                Numéro). Recommandé : 15-25 pour un titre court, 40+ pour
-                un sous-titre. 0 = jamais skip.
+                {t('aiSettings.skipVisionHint')}
               </p>
             </div>
 
@@ -535,17 +518,13 @@ export default function AISettingsPage() {
             <div className="flex items-start justify-between gap-4 rounded border border-zinc-800 p-3">
               <div className="grid gap-1 flex-1">
                 <label className="text-sm font-medium text-zinc-300">
-                  Sauvegarder les images crop dans l'historique
+                  {t('aiSettings.saveCrops')}
                 </label>
                 <p className="text-xs text-zinc-500">
-                  Affiche l'image exacte envoyée à chaque OCR dans
-                  l'onglet History (utile pour vérifier le recadrage,
-                  la rotation, l'upscale). Consomme du disque :
-                  {' '}
-                  <code className="text-zinc-400">
-                    &lt;config&gt;/ai_run_crops/
-                  </code>
-                  , garde les 30 runs les plus récents. Défaut OFF.
+                  <Trans
+                    i18nKey="aiSettings.saveCropsHint"
+                    components={{ code: <code className="text-zinc-400" /> }}
+                  />
                 </p>
               </div>
               <Switch
@@ -557,17 +536,17 @@ export default function AISettingsPage() {
             </div>
 
             <PromptField
-              label="Prompt LLM texte (analyse du nom torrent)"
+              label={t('aiSettings.textPrompt')}
               value={local.textPrompt}
               onChange={(v) => setLocal({ ...local, textPrompt: v })}
             />
             <PromptField
-              label="Prompt LLM vision (OCR de la couverture)"
+              label={t('aiSettings.visionPrompt')}
               value={local.visionPrompt}
               onChange={(v) => setLocal({ ...local, visionPrompt: v })}
             />
             <PromptField
-              label="Prompt arbitre (fusion torrent + vision)"
+              label={t('aiSettings.arbiterPrompt')}
               value={local.arbiterPrompt}
               onChange={(v) => setLocal({ ...local, arbiterPrompt: v })}
               rows={7}
@@ -580,7 +559,7 @@ export default function AISettingsPage() {
           <CardHeader>
             <div className="flex items-center justify-between">
               <CardTitle className="text-zinc-100">
-                Recherche automatique
+                {t('aiSettings.autoSearch')}
               </CardTitle>
               <Switch
                 checked={local.wantedSearchEnabled}
@@ -592,36 +571,26 @@ export default function AISettingsPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-xs text-zinc-500 -mt-2">
-              Pipeline unifié pour les issues <em>wanted</em> :
-              Prowlarr → scoring Python → rules include/exclude → filtre
-              date-match → <em>scoring IA (ranker)</em> → composite score
-              → auto-grab si winner ≥ seuil. Toggle OFF désactive le
-              scheduler périodique + les auto-triggers à la création
-              d'issue wanted.
+              <Trans i18nKey="aiSettings.autoSearchHint" components={{ em: <em /> }} />
             </p>
 
             <div className="rounded border border-zinc-800 bg-zinc-900/40 p-3 flex items-start gap-2">
               <Info className="size-4 text-blue-400 shrink-0 mt-0.5" />
               <p className="text-xs text-zinc-400">
-                Les recherches <strong>manuelles</strong> (bouton
-                « Recherche maintenant » sur une issue) restent
-                possibles même toggle OFF — utile pour tester ou faire
-                du one-shot sans laisser tourner l'automatisme.
+                <Trans i18nKey="aiSettings.manualSearchHint" components={{ strong: <strong /> }} />
               </p>
             </div>
 
             <div className="flex items-center justify-between border-t border-zinc-800 pt-4">
               <div className="flex-1 pr-3">
                 <label className="text-sm font-medium text-zinc-300 block">
-                  Auto-grab automatique
+                  {t('aiSettings.autoGrab')}
                 </label>
                 <p className="text-xs text-zinc-500 mt-0.5">
-                  <strong className="text-amber-400">OFF par défaut (recommandé)</strong>{' '}
-                  — quand ON, un winner qui passe le seuil est envoyé au client
-                  de téléchargement sans intervention. Assure-toi d'avoir des
-                  <em> rules include/exclude</em> solides sur tes magazines
-                  avant d'activer. Sans auto-grab, le pipeline continue de
-                  chercher + logguer mais ne grab rien tout seul.
+                  <Trans
+                    i18nKey="aiSettings.autoGrabHint"
+                    components={{ warn: <strong className="text-amber-400" />, em: <em /> }}
+                  />
                 </p>
               </div>
               <Switch
@@ -634,7 +603,7 @@ export default function AISettingsPage() {
 
             <div className="grid gap-1.5">
               <label className="text-sm font-medium text-zinc-300">
-                Seuil auto-grab (%)
+                {t('aiSettings.autoGrabThreshold')}
               </label>
               <Input
                 type="number"
@@ -652,16 +621,13 @@ export default function AISettingsPage() {
                 className="bg-zinc-900 border-zinc-700 text-zinc-100"
               />
               <p className="text-xs text-zinc-500">
-                Au-dessus de ce score composite (Python + IA), le
-                winner est envoyé au client de téléchargement
-                automatiquement. Défaut 78% — aligné sur le seuil
-                dispatch de pack.
+                {t('aiSettings.autoGrabThresholdHint')}
               </p>
             </div>
 
             <div className="grid gap-1.5">
               <label className="text-sm font-medium text-zinc-300">
-                Plancher fuzzy titre release (%)
+                {t('aiSettings.minTitleMatch')}
               </label>
               <Input
                 type="number"
@@ -679,17 +645,13 @@ export default function AISettingsPage() {
                 className="bg-zinc-900 border-zinc-700 text-zinc-100"
               />
               <p className="text-xs text-zinc-500">
-                Garde-fou indépendant du composite : le titre du release
-                doit fuzzy-matcher le titre magazine à ≥ ce plancher.
-                Empêche l'IA d'auto-grab un release off-topic (ex.
-                "Le Figaro Magazine" pour "Le Monde") même à confidence
-                1.0. Défaut 60%.
+                {t('aiSettings.minTitleMatchHint')}
               </p>
             </div>
 
             <div className="grid gap-1.5">
               <label className="text-sm font-medium text-zinc-300">
-                Score Python minimum (Python + IA doivent être positifs)
+                {t('aiSettings.minPythonScore')}
               </label>
               <Input
                 type="number"
@@ -707,22 +669,18 @@ export default function AISettingsPage() {
                 className="bg-zinc-900 border-zinc-700 text-zinc-100"
               />
               <p className="text-xs text-zinc-500">
-                Le score Python natif (fuzzy titre + quality + seeds +
-                age) doit atteindre ce plancher <em>en plus du composite</em>.
-                Empêche l'IA d'imposer un pick quand le python dit clairement
-                KO (ex: Paris Match dans Les Echos parce que l'IA a mal
-                lu). Les deux doivent être positifs pour grab. Défaut 55.
+                <Trans i18nKey="aiSettings.minPythonScoreHint" components={{ em: <em /> }} />
               </p>
             </div>
 
             <div className="border-t border-zinc-800 pt-4 space-y-4">
               <div className="text-xs uppercase tracking-wide text-zinc-500">
-                Cadence
+                {t('aiSettings.cadence')}
               </div>
 
               <div className="grid gap-1.5">
                 <label className="text-sm font-medium text-zinc-300">
-                  Intervalle du scheduler (minutes)
+                  {t('aiSettings.interval')}
                 </label>
                 <Input
                   type="number"
@@ -740,17 +698,13 @@ export default function AISettingsPage() {
                   className="bg-zinc-900 border-zinc-700 text-zinc-100"
                 />
                 <p className="text-xs text-zinc-500">
-                  Toutes les X minutes, le scheduler passe en revue les
-                  issues wanted et lance le pipeline. Défaut{' '}
-                  <strong>240 min (4h)</strong>. Reschedule appliqué à
-                  chaud au save — pas besoin de restart. Repères :
-                  60 = agressif, 240 = équilibré, 720 = 2×/jour.
+                  <Trans i18nKey="aiSettings.intervalHint" components={{ strong: <strong /> }} />
                 </p>
               </div>
 
               <div className="grid gap-1.5">
                 <label className="text-sm font-medium text-zinc-300">
-                  Cooldown par-issue (heures)
+                  {t('aiSettings.cooldown')}
                 </label>
                 <Input
                   type="number"
@@ -768,17 +722,13 @@ export default function AISettingsPage() {
                   className="bg-zinc-900 border-zinc-700 text-zinc-100"
                 />
                 <p className="text-xs text-zinc-500">
-                  Une issue déjà scannée n'est re-picked qu'après ce
-                  délai (via <code>last_searched_at</code>). Découplé
-                  de l'intervalle scheduler : tu peux scan souvent mais
-                  chaque issue rare. Défaut 12h. 0 = pas de cooldown
-                  (à chaque cycle).
+                  <Trans i18nKey="aiSettings.cooldownHint" components={{ code: <code /> }} />
                 </p>
               </div>
 
               <div className="grid gap-1.5">
                 <label className="text-sm font-medium text-zinc-300">
-                  Cap issues par cycle
+                  {t('aiSettings.maxPerCycle')}
                 </label>
                 <Input
                   type="number"
@@ -796,10 +746,7 @@ export default function AISettingsPage() {
                   className="bg-zinc-900 border-zinc-700 text-zinc-100"
                 />
                 <p className="text-xs text-zinc-500">
-                  Nombre max d'issues traitées par cycle. Le reste
-                  attend le cycle suivant. Défaut 30. Chaque issue coûte
-                  30-60s avec IA vision + arbitre — sur un backlog de
-                  100+ wanted, un cap bas évite de bloquer Ollama.
+                  {t('aiSettings.maxPerCycleHint')}
                 </p>
               </div>
             </div>
@@ -808,16 +755,10 @@ export default function AISettingsPage() {
               <div className="flex items-center justify-between">
                 <div className="flex-1 pr-3">
                   <div className="text-xs uppercase tracking-wide text-zinc-500">
-                    Scoring IA (ranker)
+                    {t('aiSettings.rankerTitle')}
                   </div>
                   <p className="text-xs text-zinc-500 mt-1">
-                    Composant IA optionnel du pipeline. Envoie les top-K
-                    candidats survivants à Ollama par batches, laisse
-                    l'IA piquer le meilleur (ou vetoer le top scorer
-                    Python). Aussi utilisé par le scan des scene
-                    indexers (Bookys / tm.org) — c'est le même
-                    composant partagé. Toggle OFF = le pipeline utilise
-                    uniquement le scoring Python natif.
+                    {t('aiSettings.rankerHint')}
                   </p>
                 </div>
                 <Switch
@@ -831,15 +772,13 @@ export default function AISettingsPage() {
               <div className="rounded border border-zinc-800 bg-zinc-900/40 p-3 flex items-start gap-2">
                 <Info className="size-4 text-blue-400 shrink-0 mt-0.5" />
                 <p className="text-xs text-zinc-400">
-                  Recommandé : commencer en mode <strong>Observation</strong>{' '}
-                  pour voir les décisions de l'IA dans l'historique
-                  avant de basculer sur <strong>IA tranche</strong>.
+                  <Trans i18nKey="aiSettings.rankerAdvice" components={{ strong: <strong /> }} />
                 </p>
               </div>
 
               <div className="grid gap-1.5">
                 <label className="text-sm font-medium text-zinc-300">
-                  Autorité du ranker
+                  {t('aiSettings.rankerAuthority')}
                 </label>
                 <Select
                   value={local.rankerMode}
@@ -852,13 +791,13 @@ export default function AISettingsPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="ai_advisory">
-                      Observation — log seul, aucune influence
+                      {t('aiSettings.rankerAdvisory')}
                     </SelectItem>
                     <SelectItem value="ai_veto_only">
-                      Veto — l'IA peut refuser le top scorer
+                      {t('aiSettings.rankerVeto')}
                     </SelectItem>
                     <SelectItem value="ai_wins">
-                      IA tranche — pick de l'IA prioritaire
+                      {t('aiSettings.rankerWins')}
                     </SelectItem>
                   </SelectContent>
                 </Select>
@@ -867,7 +806,7 @@ export default function AISettingsPage() {
               <div className="grid sm:grid-cols-3 gap-4">
                 <div className="grid gap-1.5">
                   <label className="text-sm font-medium text-zinc-300">
-                    Batch size
+                    {t('aiSettings.batchSize')}
                   </label>
                   <Input
                     type="number"
@@ -883,7 +822,7 @@ export default function AISettingsPage() {
                 </div>
                 <div className="grid gap-1.5">
                   <label className="text-sm font-medium text-zinc-300">
-                    Top-K envoyé à l'IA
+                    {t('aiSettings.topK')}
                   </label>
                   <Input
                     type="number"
@@ -899,7 +838,7 @@ export default function AISettingsPage() {
                 </div>
                 <div className="grid gap-1.5">
                   <label className="text-sm font-medium text-zinc-300">
-                    Seuil de confiance
+                    {t('aiSettings.confidence')}
                   </label>
                   <Input
                     type="number"
@@ -920,7 +859,7 @@ export default function AISettingsPage() {
               </div>
 
               <PromptField
-                label="Prompt du ranker"
+                label={t('aiSettings.rankerPrompt')}
                 value={local.rankerPrompt}
                 onChange={(v) => setLocal({ ...local, rankerPrompt: v })}
                 rows={7}
@@ -929,11 +868,11 @@ export default function AISettingsPage() {
 
             <div className="border-t border-zinc-800 pt-4 space-y-2">
               <div className="text-xs uppercase tracking-wide text-zinc-500">
-                Templates de query
+                {t('aiSettings.queryTemplates')}
               </div>
               <div className="grid gap-1.5">
                 <label className="text-sm font-medium text-zinc-300">
-                  Formats de recherche envoyés aux indexers
+                  {t('aiSettings.queryFormats')}
                 </label>
                 <textarea
                   rows={12}
@@ -952,16 +891,13 @@ export default function AISettingsPage() {
                   spellCheck={false}
                 />
                 <p className="text-xs text-zinc-500">
-                  <strong>Un template par ligne.</strong> Chaque template
-                  dont TOUS les placeholders ont une valeur est rendu et
-                  envoyé à Prowlarr — les résultats sont dédupés par GUID.
-                  Un template avec <code>{'{number}'}</code> est skippé
-                  pour une issue sans numéro (idem pour la date). Multi-
-                  format = couvre les conventions d'uploaders variables
-                  (FR/EN, dash/slash, mois nommé, etc.).
+                  <Trans
+                    i18nKey="aiSettings.templatesHint"
+                    components={{ strong: <strong />, code: <code /> }}
+                  />
                 </p>
                 <p className="text-xs text-zinc-500">
-                  <strong>Placeholders</strong> : <code>{'{title}'}</code>{' '}
+                  <strong>{t('aiSettings.placeholders')}</strong>: <code>{'{title}'}</code>{' '}
                   <code>{'{number}'}</code>{' '}
                   <code>{'{year}'}</code>{' '}
                   <code>{'{month}'}</code>{' '}
@@ -1024,6 +960,7 @@ function ModelSelect({
   models: string[]
   placeholder: string
 }) {
+  const { t } = useTranslation()
   const CUSTOM = '__custom__'
   const inList = models.includes(value)
   const [showCustom, setShowCustom] = useState(false)
@@ -1038,7 +975,7 @@ function ModelSelect({
           className="bg-zinc-900 border-zinc-700 text-zinc-100"
         />
         <p className="text-xs text-zinc-500">
-          Aucun modèle détecté — teste la connexion Ollama d'abord.
+          {t('aiSettings.noModel')}
         </p>
       </div>
     )
@@ -1056,8 +993,7 @@ function ModelSelect({
         <div className="flex items-center gap-2 text-xs">
           {!inList && (
             <span className="text-amber-400">
-              Ce modèle n'est pas dans la liste — sera considéré manquant
-              à l'exécution.
+              {t('aiSettings.modelNotListed')}
             </span>
           )}
           <button
@@ -1068,7 +1004,7 @@ function ModelSelect({
               if (!inList && models.length > 0) onChange(models[0])
             }}
           >
-            revenir au sélecteur
+            {t('aiSettings.backToList')}
           </button>
         </div>
       </div>
@@ -1095,7 +1031,7 @@ function ModelSelect({
             {m}
           </SelectItem>
         ))}
-        <SelectItem value={CUSTOM}>Autre… (saisie libre)</SelectItem>
+        <SelectItem value={CUSTOM}>{t('aiSettings.otherModel')}</SelectItem>
       </SelectContent>
     </Select>
   )
@@ -1116,6 +1052,7 @@ function OverrideModelSelect({
   models: string[]
   fallback: string
 }) {
+  const { t } = useTranslation()
   const DEFAULT = '__default__'
   const current = value ?? DEFAULT
   return (
@@ -1128,7 +1065,7 @@ function OverrideModelSelect({
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={DEFAULT}>
-          — défaut ({fallback || 'aucun'}) —
+          {t('aiSettings.defaultOption', { model: fallback || t('aiSettings.none') })}
         </SelectItem>
         {models.map((m) => (
           <SelectItem key={m} value={m}>
@@ -1143,22 +1080,10 @@ function OverrideModelSelect({
 
 // ---- Python OCR (Tesseract / RapidOCR / EasyOCR) ------------------
 
-const ENGINE_META: Record<
-  'tesseract' | 'rapidocr' | 'easyocr',
-  { label: string; hint: string }
-> = {
-  tesseract: {
-    label: 'Tesseract',
-    hint: 'Rapide (~1 s), léger. Excellent en texte imprimé net, moins bon sur textes stylisés. Nécessite le paquet système tesseract-ocr-fra.',
-  },
-  rapidocr: {
-    label: 'RapidOCR (ONNX)',
-    hint: 'Compromis vitesse/précision. Pas d\'install système. Modèles ONNX ~100 MB.',
-  },
-  easyocr: {
-    label: 'EasyOCR (PyTorch)',
-    hint: 'Le plus robuste sur textes stylisés / inclinés. Warm-up ~5 s premier appel, cache ensuite.',
-  },
+const ENGINE_LABELS: Record<'tesseract' | 'rapidocr' | 'easyocr', string> = {
+  tesseract: 'Tesseract',
+  rapidocr: 'RapidOCR (ONNX)',
+  easyocr: 'EasyOCR (PyTorch)',
 }
 
 function PythonOCRPicker({
@@ -1172,6 +1097,7 @@ function PythonOCRPicker({
   onToggle: (v: boolean) => void
   onEngineChange: (e: 'tesseract' | 'rapidocr' | 'easyocr') => void
 }) {
+  const { t } = useTranslation()
   const probeQ = useQuery({
     queryKey: ['pyocr-probe'],
     queryFn: probePythonOCREngines,
@@ -1184,12 +1110,10 @@ function PythonOCRPicker({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="text-sm text-zinc-100">
-            OCR algorithmique (source déterministe)
+            {t('aiSettings.ocrTitle')}
           </div>
           <div className="text-xs text-zinc-500">
-            Tourne sur la MÊME image que l'IA vision. Ne peut pas
-            halluciner et corrobore (ou contredit) le vision LLM —
-            l'arbiter tranche.
+            {t('aiSettings.ocrHint')}
           </div>
         </div>
         <Switch
@@ -1201,7 +1125,7 @@ function PythonOCRPicker({
       {enabled && (
         <div className="grid gap-1.5">
           <label className="text-xs font-medium text-zinc-400">
-            Moteur
+            {t('aiSettings.engine')}
           </label>
           <Select
             value={engine}
@@ -1218,15 +1142,15 @@ function PythonOCRPicker({
                 const avail = probe?.available ?? true
                 return (
                   <SelectItem key={key} value={key} disabled={!avail}>
-                    {ENGINE_META[key].label}
-                    {!avail && ' — indisponible'}
+                    {ENGINE_LABELS[key]}
+                    {!avail && ` — ${t('aiSettings.unavailable')}`}
                   </SelectItem>
                 )
               })}
             </SelectContent>
           </Select>
           <p className="text-xs text-zinc-500">
-            {ENGINE_META[engine].hint}
+            {t(`aiSettings.engineHint.${engine}`)}
           </p>
           {probeQ.data && (
             <div className="mt-1 flex flex-wrap gap-1">
@@ -1241,7 +1165,7 @@ function PythonOCRPicker({
                   }
                   title={p.error ?? ''}
                 >
-                  {ENGINE_META[p.engine].label} · {p.available ? 'ok' : 'ko'}
+                  {ENGINE_LABELS[p.engine]} · {p.available ? 'ok' : 'ko'}
                 </span>
               ))}
             </div>

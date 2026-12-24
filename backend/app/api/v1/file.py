@@ -272,8 +272,8 @@ async def assign_file(
             raise HTTPException(
                 409,
                 f"Issue {body.issue_id} already has file "
-                f"'{conflict.original_filename}'. Détache-la d'abord "
-                f"ou supprime-la pour réassigner.",
+                f"'{conflict.original_filename}'. Detach it or delete it "
+                f"first to reassign.",
             )
         f.issue_id = body.issue_id
         f.magazine_id = target.magazine_id

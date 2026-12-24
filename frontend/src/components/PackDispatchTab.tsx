@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
 import {
   AlertCircle,
@@ -67,12 +69,12 @@ interface Props {
 // L'UI n'expose que 3 statuts principaux (en attente / importé / ignoré).
 // pending_analysis et error sont considérés comme des sous-états de "en
 // attente" — les actions user restent les mêmes.
-const STATUS_LABELS: Record<PackDispatchFile['status'], string> = {
-  pending_analysis: 'Analyse…',
-  pending_user: 'En attente',
-  imported: 'Importé',
-  ignored: 'Ignoré',
-  error: 'En attente',
+const STATUS_LABEL_KEYS: Record<PackDispatchFile['status'], string> = {
+  pending_analysis: 'packDispatch.status.analyzing',
+  pending_user: 'packDispatch.status.pending',
+  imported: 'packDispatch.status.imported',
+  ignored: 'packDispatch.status.ignored',
+  error: 'packDispatch.status.pending',
 }
 
 const STATUS_STYLES: Record<PackDispatchFile['status'], string> = {
@@ -85,11 +87,11 @@ const STATUS_STYLES: Record<PackDispatchFile['status'], string> = {
 
 type UiStatus = 'all' | 'pending' | 'imported' | 'ignored'
 
-const STATUS_FILTERS: Array<{ value: UiStatus; label: string }> = [
-  { value: 'all', label: 'Tout' },
-  { value: 'pending', label: 'En attente' },
-  { value: 'imported', label: 'Importés' },
-  { value: 'ignored', label: 'Ignorés' },
+const STATUS_FILTERS: Array<{ value: UiStatus; labelKey: string }> = [
+  { value: 'all', labelKey: 'packDispatch.filters.all' },
+  { value: 'pending', labelKey: 'packDispatch.filters.pending' },
+  { value: 'imported', labelKey: 'packDispatch.filters.imported' },
+  { value: 'ignored', labelKey: 'packDispatch.filters.ignored' },
 ]
 
 // Un fichier est "en attente d'action user" si non-imported/non-ignoré.
@@ -97,21 +99,21 @@ const STATUS_FILTERS: Array<{ value: UiStatus; label: string }> = [
 const isPending = (s: PackDispatchFile['status']) =>
   s === 'pending_analysis' || s === 'pending_user' || s === 'error'
 
-function formatSize(bytes: number): string {
+function formatSize(bytes: number, t: TFunction): string {
   if (!bytes) return '—'
-  const u = ['o', 'ko', 'Mo', 'Go']
+  const u = ['b', 'kb', 'mb', 'gb']
   let i = 0
   let n = bytes
   while (n >= 1024 && i < u.length - 1) {
     n /= 1024
     i++
   }
-  return `${n.toFixed(i === 0 ? 0 : 1)} ${u[i]}`
+  return `${n.toFixed(i === 0 ? 0 : 1)} ${t(`packDispatch.units.${u[i]}`)}`
 }
 
-function formatDate(iso: string): string {
+function formatDate(iso: string, locale: string): string {
   try {
-    return new Date(iso).toLocaleString(undefined, {
+    return new Date(iso).toLocaleString(locale, {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
@@ -166,6 +168,7 @@ function groupByDownload(files: PackDispatchFile[]): PackGrab[] {
 }
 
 export function PackDispatchTab({ packId }: Props) {
+  const { t } = useTranslation()
   const qc = useQueryClient()
   const [filter, setFilter] = useState<UiStatus>('all')
   const [selected, setSelected] = useState<PackDispatchFile | null>(null)
@@ -217,19 +220,23 @@ export function PackDispatchTab({ packId }: Props) {
     mutationFn: () => rescanImportedPackDispatch(packId),
     onMutate: () => {
       toast.loading(
-        `Réanalyse des ${counts.imported} fichiers importés — peut prendre plusieurs minutes…`,
+        t('packDispatch.rescanning', { count: counts.imported }),
         { id: `rescan-${packId}` },
       )
     },
     onSuccess: (res) => {
       toast.success(
-        `Rescan terminé : ${res.reanalyzed}/${res.total} OK · ${res.errors} erreur(s)`,
+        t('packDispatch.rescanDone', {
+          reanalyzed: res.reanalyzed,
+          total: res.total,
+          count: res.errors,
+        }),
         { id: `rescan-${packId}` },
       )
       qc.invalidateQueries({ queryKey: ['pack-dispatch', packId] })
     },
     onError: (e: Error) =>
-      toast.error(`Échec rescan : ${e.message}`, { id: `rescan-${packId}` }),
+      toast.error(t('packDispatch.rescanFailed', { message: e.message }), { id: `rescan-${packId}` }),
   })
 
   const toggleGroup = (key: string) => {
@@ -252,7 +259,7 @@ export function PackDispatchTab({ packId }: Props) {
             onClick={() => setFilter(f.value)}
             className={filter === f.value ? 'bg-[#7C3AED] hover:bg-[#6D28D9]' : ''}
           >
-            {f.label}
+            {t(f.labelKey)}
             {counts[f.value] > 0 && (
               <span className="ml-1.5 text-xs opacity-75">{counts[f.value]}</span>
             )}
@@ -265,39 +272,35 @@ export function PackDispatchTab({ packId }: Props) {
             size="sm"
             onClick={() => {
               if (
-                confirm(
-                  `Réanalyser IA les ${counts.imported} fichiers déjà importés ?\n\n` +
-                    `Ça met à jour les metadata extraites + confidence sans toucher aux imports. ` +
-                    `Prend ~30-60s par fichier.`,
-                )
+                confirm(t('packDispatch.rescanConfirm', { count: counts.imported }))
               )
                 rescanMut.mutate()
             }}
             disabled={rescanMut.isPending}
-            title="Ré-analyser IA sur tous les fichiers importés (metadata seulement)"
+            title={t('packDispatch.rescanTooltip')}
           >
             {rescanMut.isPending ? (
               <Loader2 className="size-3.5 animate-spin text-purple-400" />
             ) : (
               <Sparkles className="size-3.5 text-purple-400" />
             )}
-            Rescan importés
+            {t('packDispatch.rescanButton')}
           </Button>
         )}
         <Button variant="outline" size="sm" onClick={refresh}>
           <RefreshCw className="size-3.5" />
-          Rafraîchir
+          {t('packDispatch.refresh')}
         </Button>
       </div>
 
       {filesQ.isLoading ? (
         <div className="flex items-center justify-center py-12 text-zinc-500">
           <Loader2 className="size-4 animate-spin mr-2" />
-          Chargement…
+          {t('common.loading')}
         </div>
       ) : grabs.length === 0 ? (
         <div className="rounded border border-dashed border-zinc-800 py-10 text-center text-zinc-500">
-          Aucun fichier dispatch — lance un grab pour peupler cette liste.
+          {t('packDispatch.empty')}
         </div>
       ) : (
         <div className="space-y-3">
@@ -340,6 +343,7 @@ function GrabGroup({
   onDetail: (row: PackDispatchFile) => void
   packId: number
 }) {
+  const { t, i18n } = useTranslation()
   const shortId = grab.downloadId.slice(0, 12)
   const pending = grab.counts.pending_analysis + grab.counts.pending_user + grab.counts.error
   return (
@@ -362,32 +366,32 @@ function GrabGroup({
           <div className="flex items-center gap-3 text-xs text-zinc-500 mt-0.5 flex-wrap">
             <span className="inline-flex items-center gap-1">
               <FileText className="size-3" />
-              {grab.files.length} fichier{grab.files.length > 1 ? 's' : ''}
+              {t('packDispatch.fileCount', { count: grab.files.length })}
             </span>
             <span className="inline-flex items-center gap-1">
               <Download className="size-3" />
-              {formatSize(grab.totalSize)}
+              {formatSize(grab.totalSize, t)}
             </span>
             <span className="inline-flex items-center gap-1">
               <Clock className="size-3" />
-              {formatDate(grab.earliestCreatedAt)}
+              {formatDate(grab.earliestCreatedAt, i18n.language)}
             </span>
           </div>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           {pending > 0 && (
             <Badge className="bg-amber-500/20 text-amber-200 border border-amber-500/30">
-              {pending} en attente
+              {t('packDispatch.pendingCount', { count: pending })}
             </Badge>
           )}
           {grab.counts.imported > 0 && (
             <Badge className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-              {grab.counts.imported} importé{grab.counts.imported > 1 ? 's' : ''}
+              {t('packDispatch.importedCount', { count: grab.counts.imported })}
             </Badge>
           )}
           {grab.counts.ignored > 0 && (
             <Badge className="bg-zinc-700/40 text-zinc-500">
-              {grab.counts.ignored} ignoré{grab.counts.ignored > 1 ? 's' : ''}
+              {t('packDispatch.ignoredCount', { count: grab.counts.ignored })}
             </Badge>
           )}
         </div>
@@ -396,11 +400,11 @@ function GrabGroup({
         <Table>
           <TableHeader>
             <TableRow className="border-zinc-800 hover:bg-transparent">
-              <TableHead className="text-zinc-400">Fichier</TableHead>
-              <TableHead className="text-zinc-400">Extrait IA</TableHead>
-              <TableHead className="text-zinc-400">Magazine</TableHead>
-              <TableHead className="text-zinc-400">Statut</TableHead>
-              <TableHead className="text-zinc-400 text-right">Actions</TableHead>
+              <TableHead className="text-zinc-400">{t('packDispatch.file')}</TableHead>
+              <TableHead className="text-zinc-400">{t('packDispatch.aiExtract')}</TableHead>
+              <TableHead className="text-zinc-400">{t('packs.matchedMagazine')}</TableHead>
+              <TableHead className="text-zinc-400">{t('packs.status')}</TableHead>
+              <TableHead className="text-zinc-400 text-right">{t('issues.actions')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -431,40 +435,42 @@ function DispatchRow({
   onDetail: (row: PackDispatchFile) => void
   packId: number
 }) {
+  const { t } = useTranslation()
   const qc = useQueryClient()
   const ex = file.extractedMetadata
 
   const reanalyze = useMutation({
     mutationFn: () => reanalyzePackDispatchFile(packId, file.id),
     onMutate: () => {
-      toast.loading(`${file.filename} — analyse IA en cours…`, {
+      toast.loading(t('packDispatch.analyzingFile', { filename: file.filename }), {
         id: `reanalyze-${file.id}`,
       })
     },
     onSuccess: (res) => {
       toast.success(
-        `${file.filename} — ${
+        t(
           res.confidence === 'confirmed'
-            ? 'confirmé'
+            ? 'packDispatch.resultConfirmed'
             : res.confidence === 'rejected'
-              ? 'rejeté'
-              : 'à valider'
-        }`,
+              ? 'packDispatch.resultRejected'
+              : 'packDispatch.resultDoubt',
+          { filename: file.filename },
+        ),
         { id: `reanalyze-${file.id}` },
       )
       qc.invalidateQueries({ queryKey: ['pack-dispatch', packId] })
     },
     onError: (e: Error) =>
-      toast.error(`Échec : ${e.message}`, { id: `reanalyze-${file.id}` }),
+      toast.error(t('packDispatch.failed', { message: e.message }), { id: `reanalyze-${file.id}` }),
   })
 
   const ignore = useMutation({
     mutationFn: () => resolvePackDispatchFile(packId, file.id, { action: 'ignore' }),
     onSuccess: () => {
-      toast.success(`${file.filename} ignoré`)
+      toast.success(t('packDispatch.ignoredToast', { filename: file.filename }))
       qc.invalidateQueries({ queryKey: ['pack-dispatch', packId] })
     },
-    onError: (e: Error) => toast.error(`Échec : ${e.message}`),
+    onError: (e: Error) => toast.error(t('packDispatch.failed', { message: e.message })),
   })
 
   // Réimporter : annule l'import (delete issue + placeholder mag vide)
@@ -473,23 +479,23 @@ function DispatchRow({
   const reimport = useMutation({
     mutationFn: () => unimportPackDispatchFile(packId, file.id),
     onSuccess: (row) => {
-      toast.success('Import annulé — choisis un nouveau magazine')
+      toast.success(t('packDispatch.importCancelled'))
       qc.invalidateQueries({ queryKey: ['pack-dispatch', packId] })
       qc.invalidateQueries({ queryKey: ['magazines'] })
       qc.invalidateQueries({ queryKey: ['magazines-all'] })
       // Ouvre le modal avec le row fraîchement resetté
       onDetail(row)
     },
-    onError: (e: Error) => toast.error(`Échec ré-import : ${e.message}`),
+    onError: (e: Error) => toast.error(t('packDispatch.reimportFailed', { message: e.message })),
   })
 
   const del = useMutation({
     mutationFn: () => deletePackDispatchFile(packId, file.id),
     onSuccess: () => {
-      toast.success('Row supprimée')
+      toast.success(t('packDispatch.rowDeleted'))
       qc.invalidateQueries({ queryKey: ['pack-dispatch', packId] })
     },
-    onError: (e: Error) => toast.error(`Échec : ${e.message}`),
+    onError: (e: Error) => toast.error(t('packDispatch.failed', { message: e.message })),
   })
 
   const magTitle =
@@ -525,7 +531,7 @@ function DispatchRow({
           <div className="text-xs text-zinc-400 space-y-0.5">
             {ex.title && <div className="text-zinc-200">{ex.title}</div>}
             <div className="flex flex-wrap gap-x-2">
-              {ex.issue_number != null && <span>N°{ex.issue_number}</span>}
+              {ex.issue_number != null && <span>{t('packDispatch.issueNumber', { number: ex.issue_number })}</span>}
               {ex.year && (
                 <span>
                   {ex.day ? `${String(ex.day).padStart(2, '0')}/` : ''}
@@ -544,7 +550,7 @@ function DispatchRow({
         ) : file.status === 'pending_analysis' ? (
           <div className="flex items-center gap-1 text-xs text-zinc-500">
             <Loader2 className="size-3 animate-spin" />
-            Analyse…
+            {t('packDispatch.status.analyzing')}
           </div>
         ) : (
           <span className="text-xs text-zinc-600">—</span>
@@ -563,7 +569,7 @@ function DispatchRow({
       <TableCell className="align-top">
         <div className="flex flex-col gap-1 items-start">
           <Badge className={STATUS_STYLES[file.status]}>
-            {STATUS_LABELS[file.status]}
+            {t(STATUS_LABEL_KEYS[file.status])}
           </Badge>
           {file.confidence && <ConfidenceBadge value={file.confidence} />}
         </div>
@@ -579,10 +585,10 @@ function DispatchRow({
                 size="sm"
                 onClick={() => onDetail(file)}
                 className="text-purple-300 border-purple-500/40 hover:bg-purple-500/10"
-                title="Importer — choisir un magazine cible"
+                title={t('packDispatch.importTooltip')}
               >
                 <Upload className="size-3.5" />
-                Importer
+                {t('packDispatch.import')}
               </Button>
               <Button
                 variant="outline"
@@ -590,14 +596,14 @@ function DispatchRow({
                 onClick={() => ignore.mutate()}
                 disabled={ignore.isPending}
                 className="text-zinc-300 border-zinc-700 hover:bg-zinc-800"
-                title="Marquer comme ignoré — le fichier ne sera pas importé"
+                title={t('packDispatch.ignoreTooltip')}
               >
                 {ignore.isPending ? (
                   <Loader2 className="size-3.5 animate-spin" />
                 ) : (
                   <Ban className="size-3.5" />
                 )}
-                Ignorer
+                {t('packDispatch.ignore')}
               </Button>
             </>
           )}
@@ -609,25 +615,20 @@ function DispatchRow({
               size="sm"
               onClick={() => {
                 if (
-                  confirm(
-                    `Annuler l'import de "${file.filename}" ?\n\n` +
-                      `L'issue créée sera supprimée. Si le magazine cible avait été auto-créé ` +
-                      `(placeholder) et ne contient plus aucune autre issue, il sera aussi supprimé. ` +
-                      `Tu pourras ensuite choisir un autre magazine cible.`,
-                  )
+                  confirm(t('packDispatch.cancelImportConfirm', { filename: file.filename }))
                 )
                   reimport.mutate()
               }}
               disabled={reimport.isPending}
               className="text-amber-300 border-amber-500/40 hover:bg-amber-500/10"
-              title="Ré-importer — annule l'import courant et rouvre le modal"
+              title={t('packDispatch.reimportTooltip')}
             >
               {reimport.isPending ? (
                 <Loader2 className="size-3.5 animate-spin" />
               ) : (
                 <RotateCw className="size-3.5" />
               )}
-              Ré-importer
+              {t('packDispatch.reimport')}
             </Button>
           )}
 
@@ -638,10 +639,10 @@ function DispatchRow({
               size="sm"
               onClick={() => onDetail(file)}
               className="text-purple-300 border-purple-500/40 hover:bg-purple-500/10"
-              title="Réactiver et importer"
+              title={t('packDispatch.reactivateTooltip')}
             >
               <Upload className="size-3.5" />
-              Importer
+              {t('packDispatch.import')}
             </Button>
           )}
 
@@ -654,10 +655,10 @@ function DispatchRow({
               disabled={reanalyze.isPending}
               title={
                 imported
-                  ? 'Ré-analyser IA (metadata seulement — l\'import n\'est pas touché)'
+                  ? t('packDispatch.reanalyzeImportedTooltip')
                   : file.matchedMagazineId
-                    ? 'Relancer analyse IA avec les zones du magazine matché'
-                    : 'Relancer analyse IA'
+                    ? t('packDispatch.reanalyzeMatchedTooltip')
+                    : t('packDispatch.reanalyzeTooltip')
               }
             >
               {reanalyze.isPending ? (
@@ -672,10 +673,10 @@ function DispatchRow({
             variant="ghost"
             size="icon-xs"
             onClick={() => {
-              if (confirm('Retirer cette entrée du registre dispatch ?')) del.mutate()
+              if (confirm(t('packDispatch.removeConfirm'))) del.mutate()
             }}
             disabled={del.isPending}
-            title="Supprimer entrée"
+            title={t('packDispatch.removeEntry')}
           >
             <Trash2 className="size-3.5 text-red-400/70" />
           </Button>
@@ -696,6 +697,7 @@ function DispatchDetailModal({
   magazines: Magazine[]
   onClose: () => void
 }) {
+  const { t, i18n } = useTranslation()
   const qc = useQueryClient()
   const [action, setAction] = useState<'assign_existing' | 'create_magazine'>('assign_existing')
   const [magazineId, setMagazineId] = useState<string>('')
@@ -716,8 +718,8 @@ function DispatchDetailModal({
   const buildMetadataOverrides = (): PackDispatchMetadataOverrides => {
     const orig = file?.extractedMetadata ?? {}
     const overrides: PackDispatchMetadataOverrides = {}
-    const t = metaTitle.trim()
-    if (t && t !== (orig.title ?? '')) overrides.title = t
+    const title = metaTitle.trim()
+    if (title && title !== (orig.title ?? '')) overrides.title = title
     const s = metaSubtitle.trim()
     if (s !== ((orig as { subtitle?: string }).subtitle ?? '')) overrides.subtitle = s || null
     const p = metaPrice.trim()
@@ -739,15 +741,15 @@ function DispatchDetailModal({
     mutationFn: () => {
       if (!file) throw new Error('no file')
       const overrides = buildMetadataOverrides()
-      if (Object.keys(overrides).length === 0) throw new Error('Aucun changement')
+      if (Object.keys(overrides).length === 0) throw new Error(t('packDispatch.noChange'))
       return updatePackDispatchMetadata(packId, file.id, overrides)
     },
     onSuccess: () => {
-      toast.success('Metadata mises à jour')
+      toast.success(t('packDispatch.metadataUpdated'))
       qc.invalidateQueries({ queryKey: ['pack-dispatch', packId] })
       setEditMode(false)
     },
-    onError: (e: Error) => toast.error(`Échec : ${e.message}`),
+    onError: (e: Error) => toast.error(t('packDispatch.failed', { message: e.message })),
   })
 
   const resolve = useMutation({
@@ -759,7 +761,7 @@ function DispatchDetailModal({
           ? { metadataOverrides: overrides }
           : {}
       if (action === 'assign_existing') {
-        if (!magazineId) throw new Error('Sélectionne un magazine')
+        if (!magazineId) throw new Error(t('packDispatch.selectMagazine'))
         return resolvePackDispatchFile(packId, file.id, {
           action: 'assign_existing',
           magazineId: Number(magazineId),
@@ -767,7 +769,7 @@ function DispatchDetailModal({
         })
       }
       const title = newTitle.trim()
-      if (!title) throw new Error('Titre du nouveau magazine requis')
+      if (!title) throw new Error(t('packDispatch.newTitleRequired'))
       return resolvePackDispatchFile(packId, file.id, {
         action: 'create_magazine',
         magazineData: {
@@ -782,19 +784,19 @@ function DispatchDetailModal({
       // Toast persistant — l'import peut prendre 30-60s (IA enrichment,
       // fetch cover, file copy). Sans feedback, le user voit juste un
       // spinner statique.
-      toast.loading('Import en cours — peut prendre jusqu\'à 1 minute…', {
+      toast.loading(t('packDispatch.importing'), {
         id: `resolve-${file?.id ?? 'x'}`,
       })
     },
     onSuccess: () => {
-      toast.success('Import terminé', { id: `resolve-${file?.id ?? 'x'}` })
+      toast.success(t('packDispatch.importDone'), { id: `resolve-${file?.id ?? 'x'}` })
       qc.invalidateQueries({ queryKey: ['pack-dispatch', packId] })
       qc.invalidateQueries({ queryKey: ['magazines'] })
       qc.invalidateQueries({ queryKey: ['magazines-all'] })
       onClose()
     },
     onError: (e: Error) =>
-      toast.error(`Échec : ${e.message}`, { id: `resolve-${file?.id ?? 'x'}` }),
+      toast.error(t('packDispatch.failed', { message: e.message }), { id: `resolve-${file?.id ?? 'x'}` }),
   })
 
   // Pré-remplit à chaque changement de fichier (useEffect + file.id
@@ -856,7 +858,7 @@ function DispatchDetailModal({
           <section className="space-y-2">
             <div className="flex items-center justify-between">
               <div className="text-xs uppercase tracking-wide text-zinc-500">
-                {editMode ? 'Édition metadata' : 'Analyse IA'}
+                {editMode ? t('packDispatch.editingMetadata') : t('packDispatch.aiAnalysis')}
               </div>
               {canResolve && (
                 <div className="flex items-center gap-1.5">
@@ -872,7 +874,7 @@ function DispatchDetailModal({
                       ) : (
                         <Check className="size-3.5" />
                       )}
-                      Enregistrer
+                      {t('common.save')}
                     </Button>
                   )}
                   <Button
@@ -880,7 +882,7 @@ function DispatchDetailModal({
                     variant="ghost"
                     onClick={() => setEditMode((v) => !v)}
                   >
-                    {editMode ? 'Annuler' : 'Éditer'}
+                    {editMode ? t('common.cancel') : t('packDispatch.edit')}
                   </Button>
                 </div>
               )}
@@ -888,42 +890,42 @@ function DispatchDetailModal({
             {editMode ? (
               <div className="rounded border border-zinc-800 bg-zinc-900/40 p-3 grid grid-cols-2 gap-2 text-sm">
                 <div className="col-span-2">
-                  <MetaEdit label="Titre" value={metaTitle} onChange={setMetaTitle} />
+                  <MetaEdit label={t('issues.editTitle')} value={metaTitle} onChange={setMetaTitle} />
                 </div>
                 <div className="col-span-2">
-                  <MetaEdit label="Sous-titre" value={metaSubtitle} onChange={setMetaSubtitle} />
+                  <MetaEdit label={t('packDispatch.subtitle')} value={metaSubtitle} onChange={setMetaSubtitle} />
                 </div>
-                <MetaEdit label="Numéro" value={metaNumber} onChange={setMetaNumber} numeric />
-                <MetaEdit label="Prix" value={metaPrice} onChange={setMetaPrice} placeholder="3,50 €" />
-                <MetaEdit label="Année" value={metaYear} onChange={setMetaYear} numeric />
-                <MetaEdit label="Mois" value={metaMonth} onChange={setMetaMonth} numeric />
-                <MetaEdit label="Jour" value={metaDay} onChange={setMetaDay} numeric />
+                <MetaEdit label={t('issues.editNumber')} value={metaNumber} onChange={setMetaNumber} numeric />
+                <MetaEdit label={t('packDispatch.price')} value={metaPrice} onChange={setMetaPrice} placeholder={t('packDispatch.pricePlaceholder')} />
+                <MetaEdit label={t('issues.editYear')} value={metaYear} onChange={setMetaYear} numeric />
+                <MetaEdit label={t('issues.editMonth')} value={metaMonth} onChange={setMetaMonth} numeric />
+                <MetaEdit label={t('issues.editDay')} value={metaDay} onChange={setMetaDay} numeric />
                 <MetaEdit label="ISSN" value={metaIssn} onChange={setMetaIssn} placeholder="1234-5678" />
               </div>
             ) : (
               <div className="rounded border border-zinc-800 bg-zinc-900/40 p-3 grid grid-cols-2 gap-2 text-sm">
                 <div className="col-span-2">
-                  <Field label="Titre extrait" value={ex?.title} />
+                  <Field label={t('packDispatch.extractedTitle')} value={ex?.title} />
                 </div>
                 {(ex as { subtitle?: string })?.subtitle && (
                   <div className="col-span-2">
-                    <Field label="Sous-titre" value={(ex as { subtitle?: string }).subtitle} />
+                    <Field label={t('packDispatch.subtitle')} value={(ex as { subtitle?: string }).subtitle} />
                   </div>
                 )}
-                <Field label="Numéro" value={ex?.issue_number ?? '—'} />
-                <Field label="Prix" value={(ex as { price?: string })?.price ?? '—'} />
-                <Field label="Année" value={ex?.year ?? '—'} />
-                <Field label="Mois" value={ex?.month ?? '—'} />
-                <Field label="Jour" value={ex?.day ?? '—'} />
+                <Field label={t('issues.editNumber')} value={ex?.issue_number ?? '—'} />
+                <Field label={t('packDispatch.price')} value={(ex as { price?: string })?.price ?? '—'} />
+                <Field label={t('issues.editYear')} value={ex?.year ?? '—'} />
+                <Field label={t('issues.editMonth')} value={ex?.month ?? '—'} />
+                <Field label={t('issues.editDay')} value={ex?.day ?? '—'} />
                 <Field label="ISSN" value={ex?.issn ?? '—'} />
-                <Field label="Source" value={ex?.source ?? '—'} />
-                <Field label="Run IA" value={file.aiRunId ?? '—'} />
+                <Field label={t('packs.source')} value={ex?.source ?? '—'} />
+                <Field label={t('packDispatch.aiRun')} value={file.aiRunId ?? '—'} />
               </div>
             )}
             {file.matchedMagazineId && !editMode && (
               <div className="rounded bg-emerald-500/10 border border-emerald-500/30 p-2 text-xs text-emerald-300 flex items-center gap-2 flex-wrap">
                 <Check className="size-3.5" />
-                Match auto : <strong>{file.matchedMagazineTitle}</strong>{' '}
+                {t('packDispatch.autoMatch')} <strong>{file.matchedMagazineTitle}</strong>{' '}
                 ({file.matchSource} · {file.matchScore?.toFixed(0)}%)
                 {file.confidence && <ConfidenceBadge value={file.confidence} />}
               </div>
@@ -933,8 +935,8 @@ function DispatchDetailModal({
                 <ConfidenceBadge value={file.confidence} />
                 <span className="text-xs text-zinc-500">
                   {file.confidence === 'rejected'
-                    ? 'Extraction non fiable — édite les metadata ou ignore'
-                    : 'À valider par l’utilisateur'}
+                    ? t('packDispatch.unreliableHint')
+                    : t('packDispatch.needsReview')}
                 </span>
               </div>
             )}
@@ -953,7 +955,7 @@ function DispatchDetailModal({
                   onClick={() => setAction('assign_existing')}
                   className={action === 'assign_existing' ? 'bg-[#7C3AED] hover:bg-[#6D28D9]' : ''}
                 >
-                  Assigner à un magazine existant
+                  {t('packDispatch.assignExisting')}
                 </Button>
                 <Button
                   variant={action === 'create_magazine' ? 'default' : 'outline'}
@@ -961,16 +963,16 @@ function DispatchDetailModal({
                   onClick={() => setAction('create_magazine')}
                   className={action === 'create_magazine' ? 'bg-[#7C3AED] hover:bg-[#6D28D9]' : ''}
                 >
-                  Créer un nouveau magazine
+                  {t('packDispatch.createNew')}
                 </Button>
               </div>
 
               {action === 'assign_existing' ? (
                 <div className="grid gap-1.5">
-                  <label className="text-xs text-zinc-400">Magazine cible</label>
+                  <label className="text-xs text-zinc-400">{t('packDispatch.targetMagazine')}</label>
                   <Select value={magazineId} onValueChange={setMagazineId}>
                     <SelectTrigger className="bg-zinc-900 border-zinc-700 text-zinc-100">
-                      <SelectValue placeholder="— sélectionner —" />
+                      <SelectValue placeholder={t('packDispatch.selectPlaceholder')} />
                     </SelectTrigger>
                     <SelectContent className="max-h-[300px]">
                       {magazines.map((m) => (
@@ -985,7 +987,7 @@ function DispatchDetailModal({
               ) : (
                 <div className="grid gap-2">
                   <div className="grid gap-1.5">
-                    <label className="text-xs text-zinc-400">Titre</label>
+                    <label className="text-xs text-zinc-400">{t('issues.editTitle')}</label>
                     <Input
                       value={newTitle}
                       onChange={(e) => setNewTitle(e.target.value)}
@@ -994,20 +996,20 @@ function DispatchDetailModal({
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div className="grid gap-1.5">
-                      <label className="text-xs text-zinc-400">Fréquence</label>
+                      <label className="text-xs text-zinc-400">{t('addMagazine.frequency')}</label>
                       <Select value={newFrequency} onValueChange={setNewFrequency}>
                         <SelectTrigger className="bg-zinc-900 border-zinc-700 text-zinc-100">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="daily">Quotidien</SelectItem>
-                          <SelectItem value="weekly">Hebdomadaire</SelectItem>
-                          <SelectItem value="biweekly">Bimensuel</SelectItem>
-                          <SelectItem value="monthly">Mensuel</SelectItem>
-                          <SelectItem value="bimonthly">Bimestriel</SelectItem>
-                          <SelectItem value="quarterly">Trimestriel</SelectItem>
-                          <SelectItem value="annual">Annuel</SelectItem>
-                          <SelectItem value="irregular">Irrégulier</SelectItem>
+                          <SelectItem value="daily">{t('addMagazine.daily')}</SelectItem>
+                          <SelectItem value="weekly">{t('addMagazine.weekly')}</SelectItem>
+                          <SelectItem value="biweekly">{t('addMagazine.biweekly')}</SelectItem>
+                          <SelectItem value="monthly">{t('addMagazine.monthly')}</SelectItem>
+                          <SelectItem value="bimonthly">{t('addMagazine.bimonthly')}</SelectItem>
+                          <SelectItem value="quarterly">{t('addMagazine.quarterly')}</SelectItem>
+                          <SelectItem value="annual">{t('addMagazine.annual')}</SelectItem>
+                          <SelectItem value="irregular">{t('addMagazine.irregular')}</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -1022,7 +1024,7 @@ function DispatchDetailModal({
                     </div>
                   </div>
                   <p className="text-xs text-zinc-500">
-                    Root folder et quality profile sont hérités du pack.
+                    {t('packDispatch.inheritedFromPack')}
                   </p>
                 </div>
               )}
@@ -1032,18 +1034,18 @@ function DispatchDetailModal({
           <section className="space-y-1 text-xs text-zinc-500">
             <div className="flex items-center gap-1.5">
               <Clock className="size-3" />
-              Créé : {new Date(file.createdAt).toLocaleString()}
+              {t('packDispatch.createdAt', { date: new Date(file.createdAt).toLocaleString(i18n.language) })}
             </div>
             {file.analyzedAt && (
               <div className="flex items-center gap-1.5">
                 <ChevronDown className="size-3" />
-                Analysé : {new Date(file.analyzedAt).toLocaleString()}
+                {t('packDispatch.analyzedAt', { date: new Date(file.analyzedAt).toLocaleString(i18n.language) })}
               </div>
             )}
             {file.resolvedAt && (
               <div className="flex items-center gap-1.5">
                 <Check className="size-3" />
-                Résolu : {new Date(file.resolvedAt).toLocaleString()}
+                {t('packDispatch.resolvedAt', { date: new Date(file.resolvedAt).toLocaleString(i18n.language) })}
               </div>
             )}
           </section>
@@ -1051,7 +1053,7 @@ function DispatchDetailModal({
 
         <DialogFooter className="pt-4 border-t border-zinc-800">
           <Button variant="outline" onClick={onClose}>
-            Fermer
+            {t('common.close')}
           </Button>
           {canResolve && (
             <Button
@@ -1064,7 +1066,7 @@ function DispatchDetailModal({
               ) : (
                 <Check className="size-3.5" />
               )}
-              Valider
+              {t('packDispatch.validate')}
             </Button>
           )}
         </DialogFooter>
@@ -1085,21 +1087,22 @@ function Field({ label, value }: { label: string; value: unknown }) {
 }
 
 function ConfidenceBadge({ value }: { value: 'confirmed' | 'doubt' | 'rejected' }) {
+  const { t } = useTranslation()
   const cfg = {
     confirmed: {
       Icon: ShieldCheck,
       cls: 'text-emerald-400',
-      title: 'Confirmé — extraction fiable',
+      title: t('packDispatch.confidence.confirmed'),
     },
     doubt: {
       Icon: ShieldAlert,
       cls: 'text-amber-400',
-      title: 'Doute — à valider',
+      title: t('packDispatch.confidence.doubt'),
     },
     rejected: {
       Icon: ShieldX,
       cls: 'text-red-400',
-      title: 'Rejeté — extraction non fiable',
+      title: t('packDispatch.confidence.rejected'),
     },
   }[value]
   const { Icon } = cfg

@@ -14,6 +14,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
+import { Trans, useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import {
@@ -59,21 +60,9 @@ interface Props {
 
 const ROTATIONS = [0, 90, 180, 270] as const
 
-const ZONE_TAGS: Array<{
-  value: 'number' | 'date' | 'title' | 'subtitle' | 'price' | 'publisher' | 'issn' | 'all' | 'custom'
-  label: string
-  hint: string
-}> = [
-  { value: 'all',       label: 'Tout',       hint: 'OCR exhaustif — lit tout ce qui est visible' },
-  { value: 'number',    label: 'N°',         hint: 'Uniquement le numéro d\'édition' },
-  { value: 'date',      label: 'Date',       hint: 'Uniquement la date de publication' },
-  { value: 'title',     label: 'Titre',      hint: 'Uniquement le titre principal (logo/masthead)' },
-  { value: 'subtitle',  label: 'Sous-titre', hint: 'Sous-titre / accroche éditoriale' },
-  { value: 'price',     label: 'Prix',       hint: 'Prix + mentions tarifaires étrangères' },
-  { value: 'publisher', label: 'Éditeur',    hint: 'Éditeur / mentions légales / domaine' },
-  { value: 'issn',      label: 'ISSN',       hint: 'Numéro ISSN (format 1234-5678)' },
-  { value: 'custom',    label: 'Custom…',    hint: 'Consigne libre (champ texte ci-dessous)' },
-]
+const ZONE_TAGS = [
+  'all', 'number', 'date', 'title', 'subtitle', 'price', 'publisher', 'issn', 'custom',
+] as const
 
 const ZOOM_MIN = 0.25
 const ZOOM_MAX = 8
@@ -111,6 +100,7 @@ export function AICropSelectorModal({
   magazineTitle,
   onSaved,
 }: Props) {
+  const { t } = useTranslation()
   const imgRef = useRef<HTMLImageElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const [zones, setZones] = useState<CropZone[]>([])
@@ -566,13 +556,13 @@ export function AICropSelectorModal({
     onSuccess: (res) => {
       toast.success(
         zones.length > 0
-          ? `${zones.length} zone(s) enregistrée(s) pour ${magazineTitle}`
-          : `Zones IA effacées pour ${magazineTitle}`,
+          ? t('cropEditor.saved', { count: zones.length, title: magazineTitle })
+          : t('cropEditor.cleared', { title: magazineTitle }),
       )
       onSaved?.(res.zones)
       onClose()
     },
-    onError: (e: Error) => toast.error(`Échec : ${e.message}`),
+    onError: (e: Error) => toast.error(t('cropEditor.failed', { message: e.message })),
   })
 
   const previewSrc = previewIssueId
@@ -589,7 +579,7 @@ export function AICropSelectorModal({
         .join('-')
       parts.push(ymd)
     }
-    return parts.join(' ') || 'issue'
+    return parts.join(' ') || t('cropEditor.issueFallback')
   }
 
   // Cursor CSS selon le mode + drag
@@ -607,32 +597,32 @@ export function AICropSelectorModal({
       <DialogContent className="sm:max-w-6xl bg-zinc-950 border-zinc-800 h-[95vh] flex flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle className="text-zinc-100">
-            Zones IA — {magazineTitle}
+            {t('cropEditor.title', { title: magazineTitle })}
           </DialogTitle>
           {/* Tabs type d'issue : chaque set indépendant, badge coloré
               même sémantique que la colonne Type des issues (violet
               weekend, ambre HS, zinc normal). */}
           <div className="flex gap-1 pt-1">
             {([
-              { key: 'normal', label: 'Régulier', cls: 'bg-zinc-700 text-zinc-200 border-zinc-600' },
-              { key: 'weekend', label: 'Weekend', cls: 'bg-purple-500/20 text-purple-200 border-purple-500/40' },
-              { key: 'hs', label: 'Hors-série', cls: 'bg-amber-500/20 text-amber-200 border-amber-500/40' },
-            ] as { key: IssueType; label: string; cls: string }[]).map((t) => {
-              const active = currentType === t.key
-              const count = (cropQ.data?.[t.key]?.length ?? 0)
+              { key: 'normal', label: t('cropEditor.typeNormal'), cls: 'bg-zinc-700 text-zinc-200 border-zinc-600' },
+              { key: 'weekend', label: t('cropEditor.typeWeekend'), cls: 'bg-purple-500/20 text-purple-200 border-purple-500/40' },
+              { key: 'hs', label: t('cropEditor.typeSpecial'), cls: 'bg-amber-500/20 text-amber-200 border-amber-500/40' },
+            ] as { key: IssueType; label: string; cls: string }[]).map((tab) => {
+              const active = currentType === tab.key
+              const count = (cropQ.data?.[tab.key]?.length ?? 0)
               return (
                 <button
-                  key={t.key}
+                  key={tab.key}
                   type="button"
-                  onClick={() => setCurrentType(t.key)}
+                  onClick={() => setCurrentType(tab.key)}
                   className={`px-3 py-1 text-xs rounded border transition-all ${
                     active
-                      ? t.cls + ' ring-1 ring-offset-1 ring-offset-zinc-950 ring-white/20'
+                      ? tab.cls + ' ring-1 ring-offset-1 ring-offset-zinc-950 ring-white/20'
                       : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:text-zinc-300'
                   }`}
-                  title={`${t.label} — ${count} zone${count > 1 ? 's' : ''}`}
+                  title={t('cropEditor.tabTitle', { label: tab.label, count })}
                 >
-                  {t.label}
+                  {tab.label}
                   {count > 0 && (
                     <span className="ml-1.5 text-[10px] opacity-70">({count})</span>
                   )}
@@ -662,21 +652,21 @@ export function AICropSelectorModal({
                 <ToolBtn
                   active={activeMode === 'draw'}
                   onClick={() => setMode('draw')}
-                  title="Dessiner (D)"
+                  title={t('cropEditor.draw')}
                 >
                   <SquareDashed className="size-4" />
                 </ToolBtn>
                 <ToolBtn
                   active={activeMode === 'select'}
                   onClick={() => setMode('select')}
-                  title="Sélectionner / déplacer (S)"
+                  title={t('cropEditor.selectMove')}
                 >
                   <MousePointer2 className="size-4" />
                 </ToolBtn>
                 <ToolBtn
                   active={activeMode === 'pan'}
                   onClick={() => setMode('pan')}
-                  title="Naviguer / Espace pour temporaire"
+                  title={t('cropEditor.pan')}
                 >
                   <Hand className="size-4" />
                 </ToolBtn>
@@ -685,7 +675,7 @@ export function AICropSelectorModal({
               <div className="flex rounded-md border border-zinc-800 overflow-hidden ml-1">
                 <ToolBtn
                   onClick={() => setZoom((z) => Math.max(ZOOM_MIN, z / ZOOM_STEP))}
-                  title="Dézoomer"
+                  title={t('cropEditor.zoomOut')}
                 >
                   <ZoomOut className="size-4" />
                 </ToolBtn>
@@ -694,19 +684,19 @@ export function AICropSelectorModal({
                 </span>
                 <ToolBtn
                   onClick={() => setZoom((z) => Math.min(ZOOM_MAX, z * ZOOM_STEP))}
-                  title="Zoomer"
+                  title={t('cropEditor.zoomIn')}
                 >
                   <ZoomIn className="size-4" />
                 </ToolBtn>
-                <ToolBtn onClick={fitToView} title="Ajuster à la vue (F)">
+                <ToolBtn onClick={fitToView} title={t('cropEditor.fit')}>
                   <Maximize2 className="size-4" />
                 </ToolBtn>
               </div>
 
               <div className="ml-auto text-[10px] text-zinc-500 hidden sm:block">
-                {activeMode === 'draw' && 'Dessine un rect'}
-                {activeMode === 'select' && 'Clique zone, drag = déplace'}
-                {activeMode === 'pan' && 'Drag pour naviguer'}
+                {activeMode === 'draw' && t('cropEditor.drawHint')}
+                {activeMode === 'select' && t('cropEditor.selectHint')}
+                {activeMode === 'pan' && t('cropEditor.panHint')}
                 {spacePressed && ' · SPACE'}
               </div>
             </div>
@@ -751,7 +741,7 @@ export function AICropSelectorModal({
                       key={previewSrc}
                       ref={imgRef}
                       src={previewSrc}
-                      alt="Couverture"
+                      alt={t('cropEditor.cover')}
                       className="block max-w-full max-h-[60vh] lg:max-h-[85vh] object-contain pointer-events-none"
                       draggable={false}
                       onLoad={(e) => {
@@ -762,7 +752,7 @@ export function AICropSelectorModal({
                       onError={() => {
                         setImgLoaded(true)
                         toast.error(
-                          "Impossible de charger la couverture — l'issue doit avoir un PDF",
+                          t('cropEditor.coverError'),
                         )
                       }}
                     />
@@ -829,11 +819,11 @@ export function AICropSelectorModal({
             {issuesWithFile.length > 0 && (
               <div className="mt-2 shrink-0">
                 <div className="text-[10px] uppercase tracking-wide text-zinc-500 mb-1">
-                  Aperçu sur une autre issue
+                  {t('cropEditor.previewOther')}
                 </div>
                 <div className="flex flex-wrap gap-1">
                   <IssueChip
-                    label="Auto (dernière)"
+                    label={t('cropEditor.autoLatest')}
                     active={previewIssueId == null}
                     onClick={() => { setPreviewIssueId(null); setNeedsFit(true) }}
                   />
@@ -858,13 +848,15 @@ export function AICropSelectorModal({
                 Zones ({zones.length})
               </div>
               <span className="text-[10px] text-zinc-500">
-                Molette pour zoomer · Espace = pan
+                {t('cropEditor.wheelHint')}
               </span>
             </div>
             {zones.length === 0 ? (
               <p className="text-xs text-zinc-500 italic px-2 py-3">
-                Aucune zone. En mode <SquareDashed className="inline size-3" /> dessine
-                un rectangle à la souris/au doigt.
+                <Trans
+                  i18nKey="cropEditor.noZones"
+                  components={{ icon: <SquareDashed className="inline size-3" /> }}
+                />
               </p>
             ) : (
               <div className="space-y-2">
@@ -889,7 +881,7 @@ export function AICropSelectorModal({
                 className="w-full"
               >
                 <RotateCw className="size-3" />
-                Pivoter la sélection +90°
+                {t('cropEditor.rotate')}
               </Button>
             )}
             {selectedIdx == null && zones.length > 0 && (
@@ -900,7 +892,7 @@ export function AICropSelectorModal({
                 className="w-full text-purple-400"
               >
                 <Plus className="size-3" />
-                Ajouter une nouvelle zone
+                {t('cropEditor.addZone')}
               </Button>
             )}
           </div>
@@ -914,12 +906,12 @@ export function AICropSelectorModal({
             className="text-destructive hover:text-destructive"
           >
             <Trash2 className="size-4" />
-            Tout effacer
+            {t('cropEditor.clearAll')}
           </Button>
           <div className="flex-1" />
           <Button variant="outline" onClick={onClose} disabled={saveMut.isPending}>
             <X className="size-4" />
-            Annuler
+            {t('common.cancel')}
           </Button>
           <Button
             onClick={() => saveMut.mutate()}
@@ -930,7 +922,7 @@ export function AICropSelectorModal({
             ) : (
               <Save className="size-4" />
             )}
-            Enregistrer ({zones.length})
+            {t('common.save')} ({zones.length})
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -1019,6 +1011,7 @@ function IssueChip({
   /** Type d'issue pour dot coloré à gauche du label. Omit = pas de dot. */
   issueType?: IssueType
 }) {
+  const { t } = useTranslation()
   const dotCls = issueType === 'weekend'
     ? 'bg-purple-400'
     : issueType === 'hs'
@@ -1038,9 +1031,9 @@ function IssueChip({
       }
       title={
         issueType === 'weekend'
-          ? `${label} — édition weekend`
+          ? t('cropEditor.weekendEdition', { label })
           : issueType === 'hs'
-            ? `${label} — hors-série`
+            ? t('cropEditor.specialEdition', { label })
             : label
       }
     >
@@ -1067,6 +1060,7 @@ function ZoneRow({
   onUpdate: (patch: Partial<CropZone>) => void
   onRemove: () => void
 }) {
+  const { t } = useTranslation()
   return (
     <div
       onClick={onSelect}
@@ -1122,28 +1116,28 @@ function ZoneRow({
       <Input
         value={zone.label ?? ''}
         onChange={(e) => onUpdate({ label: e.target.value || null })}
-        placeholder="Label libre (masthead, tarif…)"
+        placeholder={t('cropEditor.labelPlaceholder')}
         onClick={(e) => e.stopPropagation()}
         className="mt-2 h-7 text-xs bg-zinc-900 border-zinc-700 text-zinc-100"
       />
       <div className="mt-2 flex flex-wrap gap-1" onClick={(e) => e.stopPropagation()}>
         <span className="text-[10px] text-zinc-500 w-full">
-          Tag (que chercher dans cette zone)
+          {t('cropEditor.tagHeading')}
         </span>
         {ZONE_TAGS.map((tg) => (
           <button
-            key={tg.value}
+            key={tg}
             type="button"
-            onClick={(e) => { e.stopPropagation(); onUpdate({ tag: tg.value }) }}
-            title={tg.hint}
+            onClick={(e) => { e.stopPropagation(); onUpdate({ tag: tg }) }}
+            title={t(`cropEditor.tagHint.${tg}`)}
             className={
               'px-1.5 py-0.5 text-[10px] rounded border ' +
-              ((zone.tag ?? 'all') === tg.value
+              ((zone.tag ?? 'all') === tg
                 ? 'bg-emerald-900/50 border-emerald-600 text-emerald-200'
                 : 'bg-zinc-900 border-zinc-700 text-zinc-400')
             }
           >
-            {tg.label}
+            {t(`cropEditor.tag.${tg}`)}
           </button>
         ))}
       </div>
@@ -1151,7 +1145,7 @@ function ZoneRow({
         <Input
           value={zone.customTag ?? ''}
           onChange={(e) => onUpdate({ customTag: e.target.value || null })}
-          placeholder='Consigne libre (ex. "cherche le code-barre")'
+          placeholder={t('cropEditor.customPlaceholder')}
           onClick={(e) => e.stopPropagation()}
           className="mt-2 h-7 text-xs bg-zinc-900 border-zinc-700 text-zinc-100"
         />
@@ -1179,7 +1173,7 @@ function ZoneRow({
           <span className="text-[10px] text-zinc-500">
             Upscale OCR{' '}
             <span className="text-zinc-600">
-              (auto garantit déjà ~160 px min)
+              {t('cropEditor.upscaleAuto')}
             </span>
           </span>
           <span className="text-[10px] font-mono text-purple-300">

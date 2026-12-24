@@ -43,60 +43,47 @@ import { Button } from '@/components/ui/button'
 
 const KIND_META: Record<
   string,
-  { label: string; badge: string; short: string }
+  { badge: string; short?: string }
 > = {
   download: {
-    label: 'Téléchargement torrent/NZB',
     badge: 'bg-amber-500/15 text-amber-200 ring-amber-500/30',
     short: 'DL',
   },
   direct_download: {
-    label: 'Téléchargement direct',
     badge: 'bg-sky-500/15 text-sky-200 ring-sky-500/30',
     short: 'AA/IA',
   },
   import: {
-    label: 'Import + analyse IA',
     badge: 'bg-violet-500/15 text-violet-200 ring-violet-500/30',
     short: 'IMPORT',
   },
   analyze: {
-    label: 'Analyse IA manuelle',
     badge: 'bg-purple-500/15 text-purple-200 ring-purple-500/30',
-    short: 'IA',
   },
   ai_refresh: {
-    label: 'Refresh IA',
     badge: 'bg-purple-500/15 text-purple-200 ring-purple-500/30',
-    short: 'IA',
   },
   scan: {
-    label: 'Scan auto-grab',
     badge: 'bg-emerald-500/15 text-emerald-200 ring-emerald-500/30',
     short: 'SCAN',
   },
   search: {
-    label: 'Recherche',
     badge: 'bg-blue-500/15 text-blue-200 ring-blue-500/30',
     short: 'SEARCH',
   },
   grab: {
-    label: 'Grab release',
     badge: 'bg-orange-500/15 text-orange-200 ring-orange-500/30',
     short: 'GRAB',
   },
   pack_grab: {
-    label: 'Grab pack',
     badge: 'bg-fuchsia-500/15 text-fuchsia-200 ring-fuchsia-500/30',
     short: 'PACK',
   },
   pack_dispatch: {
-    label: 'Dispatch pack',
     badge: 'bg-teal-500/15 text-teal-200 ring-teal-500/30',
     short: 'DISPATCH',
   },
   scheduled: {
-    label: 'Tâche planifiée',
     badge: 'bg-blue-500/15 text-blue-200 ring-blue-500/30',
     short: 'CRON',
   },
@@ -110,16 +97,16 @@ const STATUS_STYLE: Record<string, string> = {
   cancelled: 'bg-zinc-600/40 text-zinc-400',
 }
 
-const KIND_TABS: Array<{ key: 'all' | ActivityKind; label: string }> = [
-  { key: 'all', label: 'Tout' },
-  { key: 'search', label: 'Recherches' },
+const KIND_TABS: Array<{ key: 'all' | ActivityKind; label?: string }> = [
+  { key: 'all' },
+  { key: 'search' },
   { key: 'grab', label: 'Grabs' },
   { key: 'pack_grab', label: 'Packs' },
   { key: 'pack_dispatch', label: 'Dispatch' },
   { key: 'download', label: 'Downloads' },
   { key: 'direct_download', label: 'AA / IA' },
   { key: 'import', label: 'Imports' },
-  { key: 'ai_refresh', label: 'IA' },
+  { key: 'ai_refresh' },
   { key: 'scan', label: 'Scans' },
 ]
 
@@ -146,29 +133,29 @@ export default function ActivityPage() {
   const cancelMut = useMutation({
     mutationFn: (id: number) => cancelActivity(id),
     onSuccess: () => {
-      toast.success('Activité annulée')
+      toast.success(t('activityPage.cancelled'))
       qc.invalidateQueries({ queryKey: ['activity-list'] })
       qc.invalidateQueries({ queryKey: ['activity-counters'] })
     },
-    onError: (e: Error) => toast.error(`Échec : ${e.message}`),
+    onError: (e: Error) => toast.error(t('activityPage.failed', { message: e.message })),
   })
 
   const deleteMut = useMutation({
     mutationFn: (id: number) => deleteActivity(id),
     onSuccess: () => {
-      toast.success('Activité supprimée')
+      toast.success(t('activityPage.deleted'))
       qc.invalidateQueries({ queryKey: ['activity-list'] })
     },
-    onError: (e: Error) => toast.error(`Échec : ${e.message}`),
+    onError: (e: Error) => toast.error(t('activityPage.failed', { message: e.message })),
   })
 
   const purgeMut = useMutation({
     mutationFn: () => purgeActivityHistory(),
     onSuccess: () => {
-      toast.success('Historique purgé')
+      toast.success(t('activityPage.purged'))
       qc.invalidateQueries({ queryKey: ['activity-list'] })
     },
-    onError: (e: Error) => toast.error(`Échec : ${e.message}`),
+    onError: (e: Error) => toast.error(t('activityPage.failed', { message: e.message })),
   })
 
   const rows = listQ.data ?? []
@@ -187,8 +174,7 @@ export default function ActivityPage() {
             {t('nav.activity')}
           </h1>
           <p className="mt-1 text-xs text-zinc-500">
-            Toutes les actions asynchrones — downloads, imports, analyses IA,
-            scans, planifiées.
+            {t('activityPage.subtitle')}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -197,14 +183,14 @@ export default function ActivityPage() {
             size="sm"
             onClick={() => setShowHistory((v) => !v)}
           >
-            {showHistory ? 'Voir en cours' : 'Voir historique'}
+            {showHistory ? t('activityPage.showRunning') : t('activityPage.showHistory')}
           </Button>
           {showHistory && rows.length > 0 && (
             <Button
               variant="outline"
               size="sm"
               onClick={() => {
-                if (confirm(`Supprimer ${rows.length} activité(s) de l'historique ?`)) {
+                if (confirm(t('activityPage.confirmPurge', { count: rows.length }))) {
                   purgeMut.mutate()
                 }
               }}
@@ -216,7 +202,7 @@ export default function ActivityPage() {
               ) : (
                 <Trash2 className="size-4" />
               )}
-              Purger l'historique
+              {t('activityPage.purge')}
             </Button>
           )}
         </div>
@@ -239,7 +225,7 @@ export default function ActivityPage() {
                   : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200')
               }
             >
-              {tab.label}
+              {tab.label ?? t(`activityPage.tab.${tab.key}`)}
               {count > 0 && (
                 <span className="ml-1.5 text-[10px] text-zinc-500">
                   ({count})
@@ -259,7 +245,7 @@ export default function ActivityPage() {
         <div className="rounded-lg border border-dashed border-zinc-700 bg-zinc-900/40 p-12 text-center text-zinc-400">
           <Inbox className="mx-auto mb-3 size-8" />
           <p className="text-sm">
-            {showHistory ? 'Aucune activité terminée.' : 'Aucune activité en cours.'}
+            {showHistory ? t('activityPage.noneFinished') : t('activityPage.noneRunning')}
           </p>
         </div>
       ) : (
@@ -271,7 +257,7 @@ export default function ActivityPage() {
               onCancel={() => cancelMut.mutate(r.id)}
               cancelPending={cancelMut.isPending && cancelMut.variables === r.id}
               onDelete={() => {
-                if (confirm(`Supprimer l'activité #${r.id} ?`)) deleteMut.mutate(r.id)
+                if (confirm(t('activityPage.confirmDelete', { id: r.id }))) deleteMut.mutate(r.id)
               }}
               deletePending={deleteMut.isPending && deleteMut.variables === r.id}
             />
@@ -295,11 +281,13 @@ function ActivityCard({
   onDelete: () => void
   deletePending: boolean
 }) {
-  const meta = KIND_META[row.kind] ?? {
-    label: row.kind,
+  const { t } = useTranslation()
+  const known = KIND_META[row.kind]
+  const meta = known ?? {
     badge: 'bg-zinc-800 text-zinc-300 ring-zinc-700',
     short: row.kind,
   }
+  const label = known ? t(`activityPage.kind.${row.kind}`) : row.kind
   const statusStyle = STATUS_STYLE[row.status] ?? STATUS_STYLE.queued
   const [expanded, setExpanded] = useState(false)
 
@@ -319,9 +307,9 @@ function ActivityCard({
       <div className="flex flex-wrap items-start gap-2">
         <Badge
           className={`text-[10px] uppercase tracking-wider ring-1 ${meta.badge}`}
-          title={meta.label}
+          title={label}
         >
-          {meta.short}
+          {meta.short ?? t('activityPage.aiShort')}
         </Badge>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -381,7 +369,7 @@ function ActivityCard({
               ⏱ {formatDuration(elapsedMs)}
             </span>
             <span className="text-zinc-700">·</span>
-            <span>{row.steps.length} étape{row.steps.length > 1 ? 's' : ''}</span>
+            <span>{t('activityPage.stepCount', { count: row.steps.length })}</span>
             {row.steps.length > 0 && (
               <>
                 <span className="text-zinc-700">·</span>
@@ -391,7 +379,7 @@ function ActivityCard({
                   className="inline-flex items-center gap-0.5 hover:text-zinc-300"
                 >
                   {expanded ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
-                  {expanded ? 'Masquer' : 'Détails'}
+                  {expanded ? t('activityPage.hide') : t('activityPage.details')}
                 </button>
               </>
             )}
@@ -422,7 +410,7 @@ function ActivityCard({
               variant="ghost"
               size="icon-sm"
               onClick={onCancel}
-              title="Annuler"
+              title={t('common.cancel')}
               disabled={cancelPending}
             >
               {cancelPending ? (
@@ -436,7 +424,7 @@ function ActivityCard({
               variant="ghost"
               size="icon-sm"
               onClick={onDelete}
-              title="Supprimer"
+              title={t('common.delete')}
               disabled={deletePending}
             >
               {deletePending ? (
@@ -492,6 +480,7 @@ function StepTimeline({
 }
 
 function StepDetail({ step }: { step: ActivityStep }) {
+  const { t, i18n } = useTranslation()
   const hasBody = Boolean(step.hint || step.error || step.elapsed_ms || step.output != null)
   return (
     <div className="rounded border border-zinc-800 bg-zinc-900/40 p-2 text-xs">
@@ -500,7 +489,7 @@ function StepDetail({ step }: { step: ActivityStep }) {
         <span className="text-zinc-400">{step.label}</span>
         {step.at && (
           <span className="ml-auto text-[10px] text-zinc-600">
-            {new Date(step.at).toLocaleTimeString('fr-FR')}
+            {new Date(step.at).toLocaleTimeString(i18n.language)}
           </span>
         )}
       </div>
@@ -508,18 +497,18 @@ function StepDetail({ step }: { step: ActivityStep }) {
         <div className="mt-1 space-y-1">
           {step.hint && (
             <div className="text-zinc-400">
-              <span className="text-zinc-500">hint : </span>
+              <span className="text-zinc-500">{t('activityPage.hintLabel')} </span>
               {step.hint}
             </div>
           )}
           {step.elapsed_ms != null && (
             <div className="text-zinc-500 text-[10px]">
-              elapsed : {step.elapsed_ms} ms
+              {t('activityPage.elapsedLabel')} {step.elapsed_ms} ms
             </div>
           )}
           {step.error && (
             <div className="text-red-400 break-all">
-              <span className="text-zinc-500">error : </span>
+              <span className="text-zinc-500">{t('activityPage.errorLabel')} </span>
               {step.error}
             </div>
           )}

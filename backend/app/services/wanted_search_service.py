@@ -707,7 +707,7 @@ async def run_wanted_search(
     try:
         activity_id = await activity_service.create(
             kind="search",
-            title=f"Recherche · {magazine.title} {_issue_label(issue)}",
+            title=f"Search · {magazine.title} {_issue_label(issue)}",
             subtitle=f"{len(queries)} query(s) · " + query,
             magazine_id=magazine.id,
             issue_id=issue.id,
@@ -743,7 +743,7 @@ async def run_wanted_search(
     profile_items = await _get_quality_items(db, magazine.quality_profile_id)
 
     # 3. Parse + Python score + rules + blocklist
-    await _step("score", "Scoring", f"{len(raw_results)} résultats bruts")
+    await _step("score", "Scoring", f"{len(raw_results)} raw results")
     from app.services.search_service import _resolve_language
 
     candidates: list[ScoredCandidate] = []
@@ -830,14 +830,14 @@ async def run_wanted_search(
             # Marque comme droppé pour trace UI (visible dans table "Rejetés")
             bits = []
             if c.parsed_number is not None:
-                bits.append(f"N°{c.parsed_number}")
+                bits.append(f"#{c.parsed_number}")
             if c.parsed_year and c.parsed_month:
                 d = f"{c.parsed_year}-{c.parsed_month:02d}"
                 if c.parsed_day:
                     d += f"-{c.parsed_day:02d}"
                 bits.append(d)
-            detail = " ".join(bits) or "aucune date parsée"
-            c.dropped_reason = f"date mismatch ({detail} ≠ cible {_issue_label(issue)})"
+            detail = " ".join(bits) or "no date parsed"
+            c.dropped_reason = f"date mismatch ({detail} ≠ target {_issue_label(issue)})"
     total_after_date_match = len(date_matched)
     # Choix crucial : si aucun candidat ne matche la date/numéro cible,
     # on NE FALLBACK PAS sur `surviving` (tous les candidats bruts).
@@ -877,7 +877,7 @@ async def run_wanted_search(
     if getattr(config, "ai_ranker_enabled", False) and len(ranker_pool) >= 2:
         top_k = min(getattr(config, "ai_ranker_top_k", 15), len(ranker_pool))
         subset = ranker_pool[:top_k]
-        await _step("ai", "IA ranker", f"batch {len(subset)} candidats")
+        await _step("ai", "AI ranker", f"batch of {len(subset)} candidates")
         try:
             ai_mode, ai_run_id, ai_map = await _apply_ai_ranker(
                 subset, magazine, issue, config,
@@ -1056,7 +1056,7 @@ async def run_wanted_search(
             result.auto_grab_attempted = False
             result.auto_grab_success = False
             result.auto_grab_message = (
-                f"blocked: word-boundary — mots manquants: {', '.join(missing_words)}"
+                f"blocked: word-boundary — missing words: {', '.join(missing_words)}"
             )
             auto_grab_gate_ok = False
 
@@ -1079,7 +1079,7 @@ async def run_wanted_search(
             result.auto_grab_success = False
             result.auto_grab_message = (
                 f"blocked: python_score {winner.python_score:.0f} < {min_py:.0f} "
-                f"(IA seule insuffisante)"
+                f"(AI alone is not enough)"
             )
             auto_grab_gate_ok = False
 
@@ -1106,7 +1106,7 @@ async def run_wanted_search(
                     match_details=(
                         f"wanted_search auto ({trigger}) — "
                         f"python {winner.python_score:.1f} · "
-                        f"IA {winner.ai_verdict}"
+                        f"AI {winner.ai_verdict}"
                         + (
                             f" ({winner.ai_confidence:.2f})"
                             if winner.ai_confidence is not None
@@ -1148,11 +1148,11 @@ async def run_wanted_search(
             magazine_id=magazine.id,
             issue_id=issue.id,
             details=(
-                f"Wanted search: {query} · {total_raw} bruts · "
-                f"{total_after_blocklist} candidats · "
+                f"Wanted search: {query} · {total_raw} raw · "
+                f"{total_after_blocklist} candidates · "
                 + (
                     f"winner={winner.title[:80]} ({winner.final_score:.1f}%)"
-                    if winner else "aucun winner"
+                    if winner else "no winner"
                 )
             ),
             data={
@@ -1243,7 +1243,7 @@ async def run_wanted_search(
         try:
             hint = (
                 f"winner {winner.final_score:.0f}% · {winner.title[:60]}"
-                if winner else "aucun candidat"
+                if winner else "no candidate"
             )
             await activity_service.mark_done(activity_id, hint=hint)
         except Exception:

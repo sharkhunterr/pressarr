@@ -30,22 +30,22 @@ logger = logging.getLogger(__name__)
 # Labels utilisés par le pipeline d'import — mêmes clés qu'avant pour
 # minimiser les changements de call sites.
 STEP_LABELS = {
-    "queued": "En attente d'import",
-    "ai_text": "IA · analyse nom torrent",
-    "ai_switch_vision": "IA · chargement modèle vision",
-    "ai_vision": "IA · OCR couverture",
-    "ai_switch_text": "IA · rechargement modèle texte",
-    "ai_arbiter": "IA · arbitrage",
-    "ai_cache_hit": "IA · cache réutilisé (résultat validé)",
-    "ai_skipped": "IA · sautée (fallback parser)",
-    "parse": "Analyse du nom de fichier",
-    "match": "Correspondance magazine + issue",
-    "copy": "Copie du fichier",
-    "cover": "Extraction de la couverture",
+    "queued": "Waiting for import",
+    "ai_text": "AI · analysing torrent name",
+    "ai_switch_vision": "AI · loading vision model",
+    "ai_vision": "AI · cover OCR",
+    "ai_switch_text": "AI · reloading text model",
+    "ai_arbiter": "AI · arbitration",
+    "ai_cache_hit": "AI · cache reused (validated result)",
+    "ai_skipped": "AI · skipped (parser fallback)",
+    "parse": "Parsing filename",
+    "match": "Matching magazine + issue",
+    "copy": "Copying file",
+    "cover": "Extracting cover",
     "notify": "Notification",
-    "done": "Terminé",
-    "skipped_no_upgrade": "Déjà importé — pas de gain qualité",
-    "error": "Erreur",
+    "done": "Done",
+    "skipped_no_upgrade": "Already imported — no quality gain",
+    "error": "Error",
 }
 
 

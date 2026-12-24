@@ -52,7 +52,7 @@ export function QueueItem({
   onBlocklist,
   onImport,
 }: QueueItemProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
 
   // Post-download import activities (protocol === 'import') don't
   // have a byte-based size — use the progress field directly from the
@@ -132,13 +132,13 @@ export function QueueItem({
         <div className="flex items-center gap-3 mt-1 text-xs text-zinc-500">
           {isImportActivity ? (
             <>
-              <span title={entry.added ? new Date(entry.added).toLocaleString('fr-FR') : ''}>
+              <span title={entry.added ? new Date(entry.added).toLocaleString(i18n.language) : ''}>
                 ⏱ {formatDuration(elapsedMs)}
               </span>
               <span className="text-zinc-700">|</span>
-              <span>ETA : {etaMs ? `~${formatDuration(etaMs)}` : '-'}</span>
+              <span>{t('queue.etaValue', { value: etaMs ? `~${formatDuration(etaMs)}` : '-' })}</span>
               <span className="text-zinc-700">|</span>
-              <span>{stepsDone}/{EXPECTED_TOTAL_STEPS} étapes</span>
+              <span>{t('queue.stepsProgress', { done: stepsDone, total: EXPECTED_TOTAL_STEPS })}</span>
               {entry.issueId && (
                 <>
                   <span className="text-zinc-700">|</span>

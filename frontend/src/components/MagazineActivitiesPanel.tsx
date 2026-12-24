@@ -4,6 +4,7 @@
  * analyses IA, scans, downloads) filtrées par le contexte donné,
  * avec polling léger pour rester à jour.
  */
+import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AlertCircle, Check, Loader2 } from 'lucide-react'
@@ -18,16 +19,17 @@ interface Props {
   limit?: number
 }
 
-const KIND_LABEL: Record<string, string> = {
-  download: 'Téléchargement',
-  direct_download: 'Téléchargement direct',
-  import: 'Import + IA',
-  analyze: 'Analyse IA',
-  scan: 'Scan',
-  scheduled: 'Planifiée',
+const KIND_LABEL_KEYS: Record<string, string> = {
+  download: 'activitiesPanel.kind.download',
+  direct_download: 'activitiesPanel.kind.directDownload',
+  import: 'activitiesPanel.kind.import',
+  analyze: 'activitiesPanel.kind.analyze',
+  scan: 'activitiesPanel.kind.scan',
+  scheduled: 'activitiesPanel.kind.scheduled',
 }
 
 export function MagazineActivitiesPanel({ magazineId, issueId, packId, limit = 5 }: Props) {
+  const { t } = useTranslation()
   const q = useQuery({
     queryKey: ['activities-panel', { magazineId, issueId, packId, limit }],
     queryFn: () =>
@@ -44,29 +46,27 @@ export function MagazineActivitiesPanel({ magazineId, issueId, packId, limit = 5
 
   const items: Activity[] = q.data ?? []
 
-  const contextLabel = packId ? 'ce pack' : 'ce magazine'
-
   return (
     <div className="rounded border border-zinc-800 bg-zinc-900/40 p-3">
       <div className="flex items-center justify-between mb-2">
         <span className="text-xs uppercase tracking-wide text-zinc-500">
-          Activités récentes
+          {t('activitiesPanel.title')}
         </span>
         <Link
           to="/activity"
           className="text-xs text-violet-400 hover:text-violet-300"
         >
-          Tout voir →
+          {t('activitiesPanel.seeAll')}
         </Link>
       </div>
       {q.isLoading ? (
         <div className="flex items-center gap-2 text-xs text-zinc-500 py-4 justify-center">
           <Loader2 className="size-3 animate-spin" />
-          Chargement…
+          {t('common.loading')}
         </div>
       ) : items.length === 0 ? (
         <p className="text-xs text-zinc-500 italic py-2">
-          Aucune activité récente pour {contextLabel}.
+          {packId ? t('activitiesPanel.emptyPack') : t('activitiesPanel.emptyMagazine')}
         </p>
       ) : (
         <ul className="divide-y divide-zinc-800/60">
@@ -80,6 +80,7 @@ export function MagazineActivitiesPanel({ magazineId, issueId, packId, limit = 5
 }
 
 function ActivityLine({ act }: { act: Activity }) {
+  const { t } = useTranslation()
   const isRunning = act.status === 'queued' || act.status === 'running'
   const isFailed = act.status === 'failed' || act.status === 'cancelled'
   const Icon = isFailed ? AlertCircle : isRunning ? Loader2 : Check
@@ -94,7 +95,7 @@ function ActivityLine({ act }: { act: Activity }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-1.5 flex-wrap">
           <span className="text-[10px] uppercase text-zinc-500 font-mono">
-            {KIND_LABEL[act.kind] ?? act.kind}
+            {KIND_LABEL_KEYS[act.kind] ? t(KIND_LABEL_KEYS[act.kind]) : act.kind}
           </span>
           <span className="text-xs text-zinc-100 truncate">{act.title}</span>
         </div>
