@@ -289,6 +289,51 @@ async def import_file(
     return dest
 
 
+async def _refuse_wrong_language(
+    db, file_path: Path, magazine, issue, config, release_title: str | None,
+) -> dict | None:
+    """Reject a file written in another language than wanted, and never grab it again.
+
+    The file is left where it is. Returns None when the import may go on.
+    """
+    from app.services.history_service import add_to_blocklist, create_event, is_blocklisted
+    from app.services.language_check import wanted_language, wrong_language
+
+    found = await wrong_language(file_path, magazine, config)
+    if not found:
+        return None
+    wanted = wanted_language(magazine, config)
+    issue_id = issue.id if issue else None
+    message = f"Rejected: the text is in '{found}', wanted '{wanted}'"
+    logger.warning("%s: %s", file_path.name, message)
+
+    await create_event(
+        db, "import_rejected",
+        magazine_id=magazine.id,
+        issue_id=issue_id,
+        details=message,
+        data={
+            "reason": "language_mismatch",
+            "found": found,
+            "wanted": wanted,
+            "source_path": str(file_path),
+            "release_title": release_title,
+        },
+    )
+    if release_title and not await is_blocklisted(db, release_title):
+        await add_to_blocklist(
+            db,
+            release_title=release_title,
+            magazine_id=magazine.id,
+            issue_id=issue_id,
+            reason=f"language: {found}, wanted {wanted}",
+        )
+    if issue and issue.status == "snatched":
+        issue.status = "available" if issue.file else "wanted"
+    await db.commit()
+    return {"success": False, "issue_id": issue_id, "message": message}
+
+
 async def process_downloaded_file(
     db,
     file_path: Path,
@@ -816,6 +861,12 @@ async def process_downloaded_file(
         )
         issue = issue_result.scalars().first()
         if issue and issue.magazine:
+            refused = await _refuse_wrong_language(
+                db, file_path, issue.magazine, issue, config, source_release_title,
+            )
+            if refused:
+                _act.mark_error(activity_id, refused["message"])
+                return refused
             magazine = issue.magazine
             existing_file = issue.file
             logger.info(
@@ -873,6 +924,13 @@ async def process_downloaded_file(
 
             matched_title, match_score = match
             magazine = next(m for m in magazines if m.title == matched_title)
+
+        refused = await _refuse_wrong_language(
+            db, file_path, magazine, None, config, source_release_title,
+        )
+        if refused:
+            _act.mark_error(activity_id, refused["message"])
+            return refused
 
         # 3. Match issue by number or date
         issue = None
@@ -1009,6 +1067,7 @@ async def process_downloaded_file(
                 )
                 _act.mark_done(activity_id, hint="Déjà importé — pas de gain qualité")
                 return {"success": False, "issue_id": issue.id, "message": "Not a quality upgrade"}
+
 
     # 5. Get library path from root folder
     rf_result = await db.execute(
@@ -1235,6 +1294,12 @@ async def import_file_for_issue(
             "issue_id": issue_id,
             "message": "Magazine not found",
         }
+
+    refused = await _refuse_wrong_language(
+        db, file_path, magazine, issue, config, source_release_title,
+    )
+    if refused:
+        return refused
 
     # 2. An existing file is replaced only after the new copy succeeds.
     existing_file = issue.file

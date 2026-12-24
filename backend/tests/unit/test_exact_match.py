@@ -96,45 +96,36 @@ async def test_exact_release_reaches_the_threshold(
 
 @pytest.mark.asyncio
 async def test_near_misses_get_no_lift(test_session, test_config, monkeypatch, tmp_path):
+    test_config.wanted_search_edition_language = "en"
     result = await _search(
         test_session, test_config, monkeypatch, tmp_path,
         [
             ("Wall Street Journal Tuesday December 22, 2026", "usenet", None),
             ("Wall Street Journal Europe December 23, 2026", "usenet", None),
             ("Wall Street Journal December 23, 2026", "torrent", 0),
+            ("Wall Street Journal German December 23, 2026", "usenet", None),
         ],
     )
     assert [c.title for c in result.candidates if c.exact_match] == []
 
 
 def _cand(**parsed):
-    fields = dict(parsed_number=None, parsed_year=2026, parsed_month=12, parsed_day=23,
-                  language="unknown",
-                  title="Wall Street Journal December 23, 2026",
-                  parsed_title="Wall Street Journal")
+    fields = dict(parsed_number=None, parsed_year=2026, parsed_month=12, parsed_day=23)
     fields.update(parsed)
     return wanted.ScoredCandidate(
-        guid="g", indexer="i", source="s", size=1, age=1, protocol="usenet",
-        seeders=None, quality="unknown", download_url="",
+        guid="g", title="t", indexer="i", source="s", size=1, age=1, protocol="usenet",
+        seeders=None, quality="unknown", language="unknown", download_url="",
         publish_date=None, **fields,
     )
 
 
-def test_exact_issue_needs_the_same_day_when_the_issue_has_one():
+def test_exact_issue_needs_the_same_day_unless_monthly():
     issue = Issue(year=2026, month=12, day=23)
-    assert wanted._is_exact_issue(_cand(), issue)
-    assert not wanted._is_exact_issue(_cand(parsed_day=22), issue)
-    assert not wanted._is_exact_issue(_cand(parsed_day=None), issue)
-    assert not wanted._is_exact_issue(_cand(parsed_year=2025), issue)
-    assert wanted._is_exact_issue(_cand(parsed_day=None), Issue(year=2026, month=12))
-
-
-def test_a_magazine_with_a_language_only_matches_that_language():
-    magazine = Magazine(title="Wall Street Journal", frequency="daily", language="de")
-    issue = Issue(year=2026, month=12, day=23)
-    assert wanted._exact_match(_cand(language="german"), magazine, issue)
-    assert wanted._exact_match(_cand(language="unknown"), magazine, issue)
-    assert not wanted._exact_match(_cand(language="english"), magazine, issue)
+    assert wanted._is_exact_issue(_cand(), issue, coarse=False)
+    assert not wanted._is_exact_issue(_cand(parsed_day=22), issue, coarse=False)
+    assert not wanted._is_exact_issue(_cand(parsed_day=None), issue, coarse=False)
+    assert wanted._is_exact_issue(_cand(parsed_day=None), issue, coarse=True)
+    assert not wanted._is_exact_issue(_cand(parsed_year=2025), issue, coarse=True)
 
 
 @pytest.mark.asyncio
@@ -153,3 +144,18 @@ async def test_history_keeps_the_winner_first(test_session, test_config, monkeyp
     event = (await test_session.execute(select(History))).scalars().one()
     data = json.loads(event.data)
     assert data["candidates"][0]["is_winner"] and data["candidates"][0]["exact_match"]
+
+
+def test_a_magazine_with_a_language_only_matches_that_language():
+    magazine = Magazine(title="Wall Street Journal", frequency="daily", language="de")
+    issue = Issue(year=2026, month=12, day=23)
+    cand = dict(title="Wall Street Journal December 23, 2026", parsed_title="Wall Street Journal")
+
+    def cand_in(language):
+        c = _cand()
+        c.title, c.parsed_title, c.language = cand["title"], cand["parsed_title"], language
+        return c
+
+    assert wanted._exact_match(cand_in("german"), magazine, issue, "de")
+    assert wanted._exact_match(cand_in("unknown"), magazine, issue, "de")
+    assert not wanted._exact_match(cand_in("english"), magazine, issue, "de")

@@ -33,6 +33,7 @@ export interface Magazine {
   monitored: boolean
   monitoringStartDate: string | null
   searchTerms: string | null
+  language?: string | null
   metadataProvider: string | null
   metadataProviderId: string | null
   addedAt: string

@@ -1320,7 +1320,7 @@ async def _try_import_item_locked(
         reason_label = (
             "already imported at same quality"
             if _last_msg == "Not a quality upgrade"
-            else "content contamination detected"
+            else "import rejected"
         )
         logger.info(
             "Monitor: %s — %s, marking processed (no retry)",

@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 
 from app.schemas import CamelModel
 
@@ -69,6 +69,7 @@ class MagazineResource(CamelModel):
     target_issue_label: str | None = None
     target_issue_date: date | None = None
     search_terms: str | None = None
+    language: str | None = None
     cover_path: str | None = None
     use_latest_issue_cover: bool = False
     root_folder_id: int
@@ -182,6 +183,7 @@ class MagazineCreateResource(CamelModel):
 
 class MagazineUpdateResource(CamelModel):
     title: str | None = None
+    language: str | None = Field(default=None, pattern="^([a-z]{2})?$")
     issn: str | None = None
     frequency: str | None = None
     monitored: bool | None = None

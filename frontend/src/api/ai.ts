@@ -44,6 +44,8 @@ export interface AISettings {
   /** Pipeline wanted-issue search (Prowlarr + rules + IA + auto-grab).
    *  Global toggle. False désactive scheduler + auto-triggers ; les
    *  recherches manuelles (bouton UI) restent possibles. */
+  /** Preferred edition language (two letters); '' accepts any. */
+  wantedSearchEditionLanguage: string
   wantedSearchEnabled: boolean
   /** Toggle SÉPARÉ pour l'auto-grab automatique. False par défaut
    *  après incident (fichier écrasé) — l'utilisateur doit opt-in
