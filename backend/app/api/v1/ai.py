@@ -25,7 +25,7 @@ from app.services.ai_enrichment_service import (
     AIEnrichmentService,
     merge_ai_into_parsed,
 )
-from app.services.ai_ollama_adapter import OllamaAdapter
+from app.services.ai_openai_adapter import build_llm_adapter
 
 logger = logging.getLogger(__name__)
 
@@ -255,11 +255,14 @@ async def list_ollama_models(
     """
     import time as _t
 
-    target = url or config.ai_ollama_url
+    if config.ai_provider == "openai":
+        target = config.ai_base_url
+    else:
+        target = url or config.ai_ollama_url
     cached = _OLLAMA_PROBE_CACHE.get(target)
     if cached and (_t.monotonic() - cached[0]) < _OLLAMA_PROBE_TTL_S:
         return cached[1]
-    adapter = OllamaAdapter(target, timeout_s=10)
+    adapter = build_llm_adapter(config, timeout_s=10, ollama_url=target)
     try:
         models = await adapter.list_models()
         result = OllamaModelsResource(

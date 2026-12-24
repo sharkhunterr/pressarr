@@ -146,6 +146,11 @@ class Config:
         # before enabling). Missing model → the pipeline logs a warning
         # and falls back gracefully (regex parser for enrichment, native
         # scorer for ranker) without failing the parent job.
+        # "ollama" or "openai" (any OpenAI-compatible API, e.g. Fireworks). Set in
+        # pressarr.yml or PRESSARR__AI_* only, never through the settings API.
+        self.ai_provider: str = "ollama"
+        self.ai_base_url: str = "https://api.fireworks.ai/inference/v1"
+        self.ai_api_key_file: str = ""
         self.ai_ollama_url: str = "http://localhost:11434"
         self.ai_ollama_timeout_s: int = 300
 
@@ -445,6 +450,9 @@ class Config:
         self.download_path = data.get("download_path", self.download_path)
 
         ai = data.get("ai", {})
+        self.ai_provider = ai.get("provider", self.ai_provider)
+        self.ai_base_url = ai.get("base_url", self.ai_base_url)
+        self.ai_api_key_file = ai.get("api_key_file", self.ai_api_key_file)
         self.ai_ollama_url = ai.get("ollama_url", self.ai_ollama_url)
         self.ai_ollama_timeout_s = ai.get("ollama_timeout_s", self.ai_ollama_timeout_s)
         enr = ai.get("enrichment", {})
@@ -577,6 +585,8 @@ class Config:
                 pass  # Already handled in __init__
             elif config_key == "naming_template":
                 self.naming_template = value
+            elif config_key in ("ai_provider", "ai_base_url", "ai_api_key_file"):
+                setattr(self, config_key, value)
 
     def generate_api_key(self) -> str:
         """Generate a new API key and persist it to config."""
@@ -649,6 +659,9 @@ class Config:
                 "history_retention_days": self.history_retention_days,
             },
             "ai": {
+                "provider": self.ai_provider,
+                "base_url": self.ai_base_url,
+                "api_key_file": self.ai_api_key_file,
                 "ollama_url": self.ai_ollama_url,
                 "ollama_timeout_s": self.ai_ollama_timeout_s,
                 "enrichment": {

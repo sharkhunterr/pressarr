@@ -35,10 +35,10 @@ from pathlib import Path
 from typing import Any, Callable
 
 from app.services.ai_ollama_adapter import (
-    OllamaAdapter,
     OllamaError,
     encode_image_file,
 )
+from app.services.ai_openai_adapter import build_llm_adapter
 
 logger = logging.getLogger(__name__)
 
@@ -1253,9 +1253,7 @@ class AIEnrichmentService:
     def __init__(self, config, session_factory) -> None:
         self._config = config
         self._session_factory = session_factory
-        self._ollama = OllamaAdapter(
-            url=config.ai_ollama_url, timeout_s=config.ai_ollama_timeout_s
-        )
+        self._ollama = build_llm_adapter(config)
 
     async def enrich(
         self,
