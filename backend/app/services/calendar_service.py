@@ -520,23 +520,41 @@ async def reconcile_forecast(
     return False
 
 
+# Magazines reach Usenet and newsstands before their cover date (UK Jan 2027
+# was posted on 22 Dec), so a monthly-or-slower title is searched this many
+# days ahead of its forecast date. Daily/weekly titles are not.
+_PROMOTE_LEAD_DAYS = {
+    "monthly": 35, "mensuel": 35,
+    "bimonthly": 65, "bi-monthly": 65, "bimestriel": 65,
+    "quarterly": 95, "trimestriel": 95,
+}
+
+
 async def promote_due_forecasts(db: AsyncSession) -> int:
     """Promote forecast issues from 'upcoming' to 'wanted' when their
-    publication_date has arrived (publication_date <= today).
+    publication_date has arrived (publication_date <= today), or is within
+    the frequency's lead time for monthly-or-slower magazines.
 
     Only promotes forecasts that are monitored and still 'upcoming'.
     Does NOT touch 'skipped' or 'delayed' forecasts.
     """
     today = date.today()
     result = await db.execute(
-        select(Issue).where(
+        select(Issue, Magazine.frequency)
+        .join(Magazine, Magazine.id == Issue.magazine_id)
+        .where(
             Issue.is_forecast == True,  # noqa: E712
             Issue.status == "upcoming",
             Issue.monitored == True,  # noqa: E712
-            Issue.publication_date <= today,
+            Issue.publication_date <= today + timedelta(days=95),
         )
     )
-    forecasts = result.scalars().all()
+    forecasts = [
+        issue for issue, freq in result.all()
+        if issue.publication_date is not None
+        and issue.publication_date
+        <= today + timedelta(days=_PROMOTE_LEAD_DAYS.get((freq or "").strip().lower(), 0))
+    ]
     count = 0
     promoted_ids: list[int] = []
     for forecast in forecasts:
