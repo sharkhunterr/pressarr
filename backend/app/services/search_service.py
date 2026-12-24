@@ -1,4 +1,5 @@
 """Search and scoring service."""
+import asyncio
 import json
 import logging
 import math
@@ -152,6 +153,9 @@ def _serialize_top_results(results: list[SearchResultResource], limit: int = 10)
     ]
 
 
+_issue_searches: dict[int, asyncio.Task] = {}
+
+
 async def search_issue(
     db: AsyncSession, issue_id: int, config, trigger: str = "manual",
 ) -> list[SearchResultResource]:
@@ -161,26 +165,37 @@ async def search_issue(
     composite score, winner, history event enrichi, activity) est fait
     dans ``wanted_search_service.run_wanted_search()``. Cette fonction
     convertit son résultat structuré en la shape ``SearchResultResource[]``
-    attendue par l'UI existante (`score` = final_score, ordre desc).
+    attendue par l'UI existante (`score` = final_score, matches d'abord).
 
     Les candidats "excluded" (rule) et "blocklisted" sont inclus dans
     le retour avec ``is_blocklisted=True`` et un score bas — l'UI peut
     les afficher grisés pour observabilité.
     """
-    from app.database import async_session_factory
-    from app.services.wanted_search_service import run_wanted_search
-
+    # A second click on a slow search waits for the first one instead of
+    # asking every indexer again.
+    task = _issue_searches.get(issue_id)
+    if task is None:
+        task = asyncio.create_task(_run_issue_search(issue_id, config, trigger))
+        _issue_searches[issue_id] = task
+        task.add_done_callback(lambda _: _issue_searches.pop(issue_id, None))
     try:
-        result = await run_wanted_search(
-            db, issue_id, config,
-            trigger=trigger,
-            session_factory=async_session_factory,
-        )
+        result = await asyncio.shield(task)
     except ValueError:
         return []
 
+    # Matches first: a rejected release has no composite score, and its raw one
+    # can be higher than a match's.
+    candidates = sorted(
+        result.candidates,
+        key=lambda c: (
+            c.dropped_reason is None and not c.is_blocklisted,
+            c.final_score if c.dropped_reason is None else c.python_score,
+        ),
+        reverse=True,
+    )
+
     out: list[SearchResultResource] = []
-    for c in result.candidates:
+    for c in candidates:
         out.append(SearchResultResource(
             guid=c.guid,
             title=c.title,
@@ -200,9 +215,23 @@ async def search_issue(
             download_url=c.download_url,
             publish_date=c.publish_date,
         ))
-    out.sort(key=lambda r: r.score, reverse=True)
 
     return out
+
+
+async def _run_issue_search(issue_id: int, config, trigger: str):
+    """The shared search, on its own session: it can outlive the request that started it."""
+    from app.database import async_session_factory
+    from app.services.wanted_search_service import run_wanted_search
+
+    async with async_session_factory() as session:
+        result = await run_wanted_search(
+            session, issue_id, config,
+            trigger=trigger,
+            session_factory=async_session_factory,
+        )
+        await session.commit()
+        return result
 
 
 async def search_free(
