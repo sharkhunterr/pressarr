@@ -84,10 +84,10 @@ function formatBytes(bytes: number): string {
   return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${units[i]}`
 }
 
-function formatPublishDate(iso: string): string {
+function formatPublishDate(iso: string, locale: string): string {
   const d = new Date(iso)
   if (isNaN(d.getTime())) return iso
-  return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+  return d.toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
 function sortByDate(results: SearchResult[], dir: 'asc' | 'desc'): SearchResult[] {
@@ -270,7 +270,7 @@ export default function PackDetail() {
             )}
           </TabsTrigger>
           <TabsTrigger value="activity">
-            Activités
+            {t('packs.tabActivity')}
             {packActivityRunningCount > 0 && (
               <span className="ml-1.5 inline-flex items-center gap-1 rounded-full bg-violet-500/20 text-violet-200 border border-violet-500/40 text-[10px] px-1.5 py-0.5">
                 <span className="size-1.5 rounded-full bg-violet-400 animate-pulse" />
@@ -350,43 +350,43 @@ export default function PackDetail() {
 
             <div className="pt-2 border-t border-zinc-800 space-y-3">
               <div className="text-xs uppercase tracking-wide text-zinc-500">
-                Pipeline dispatch
+                {t('packs.dispatchPipeline')}
               </div>
               <ToggleRow
-                label="Analyse IA profonde"
-                hint="Pipeline complet (torrent → OCR Python → vision IA → arbitre) sur chaque fichier extrait. Off = parser filename seul, plus rapide mais moins précis."
+                label={t('packs.deepAi')}
+                hint={t('packs.deepAiHint')}
                 checked={editDeepAi}
                 onChange={setEditDeepAi}
               />
               <ToggleRow
-                label="Créer magazines manquants"
-                hint="Si un fichier ne matche aucun magazine, en créer un automatiquement (placeholder à compléter). Sinon le fichier reste en attente d'action utilisateur."
+                label={t('packs.createMissing')}
+                hint={t('packs.createMissingHint')}
                 checked={editAutoCreate}
                 onChange={setEditAutoCreate}
               />
               <ToggleRow
-                label="Toujours valider avant import"
-                hint="ON = aucun fichier n'est jamais auto-importé, tout va dans l'onglet Dispatch pour validation manuelle."
+                label={t('packs.alwaysReview')}
+                hint={t('packs.alwaysReviewHint')}
                 checked={editPreviewBeforeImport}
                 onChange={setEditPreviewBeforeImport}
               />
               <div className="grid gap-1.5">
                 <label className="text-sm font-medium text-zinc-300">
-                  Fréquence par défaut (magazines auto-créés)
+                  {t('packs.defaultFrequency')}
                 </label>
                 <Select value={editDefaultFreq} onValueChange={setEditDefaultFreq}>
                   <SelectTrigger className="bg-zinc-900 border-zinc-700 text-zinc-100 w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="daily">Quotidien</SelectItem>
-                    <SelectItem value="weekly">Hebdomadaire</SelectItem>
-                    <SelectItem value="biweekly">Bimensuel</SelectItem>
-                    <SelectItem value="monthly">Mensuel</SelectItem>
-                    <SelectItem value="bimonthly">Bimestriel</SelectItem>
-                    <SelectItem value="quarterly">Trimestriel</SelectItem>
-                    <SelectItem value="annual">Annuel</SelectItem>
-                    <SelectItem value="irregular">Irrégulier</SelectItem>
+                    <SelectItem value="daily">{t('addMagazine.daily')}</SelectItem>
+                    <SelectItem value="weekly">{t('addMagazine.weekly')}</SelectItem>
+                    <SelectItem value="biweekly">{t('addMagazine.biweekly')}</SelectItem>
+                    <SelectItem value="monthly">{t('addMagazine.monthly')}</SelectItem>
+                    <SelectItem value="bimonthly">{t('addMagazine.bimonthly')}</SelectItem>
+                    <SelectItem value="quarterly">{t('addMagazine.quarterly')}</SelectItem>
+                    <SelectItem value="annual">{t('addMagazine.annual')}</SelectItem>
+                    <SelectItem value="irregular">{t('addMagazine.irregular')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -504,7 +504,7 @@ function OverviewTab({ pack, onToggleAuto }: { pack: Pack; onToggleAuto: (field:
 // ---------------------------------------------------------------------------
 
 function SearchTab({ pack, packId }: { pack: Pack; packId: number }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
   const [query, setQuery] = useState(pack.searchQuery || '')
   const [results, setResults] = useState<SearchResult[]>([])
@@ -729,7 +729,7 @@ function SearchTab({ pack, packId }: { pack: Pack; packId: number }) {
                       {result.publishDate && (
                         <>
                           <span>|</span>
-                          <span>{formatPublishDate(result.publishDate)}</span>
+                          <span>{formatPublishDate(result.publishDate, i18n.language)}</span>
                         </>
                       )}
                       {!result.publishDate && result.age > 0 && (
@@ -800,7 +800,7 @@ function SearchTab({ pack, packId }: { pack: Pack; packId: number }) {
 // ---------------------------------------------------------------------------
 
 function PatternsTab({ pack, packId }: { pack: Pack; packId: number }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
   const [addOpen, setAddOpen] = useState(false)
   const [pattern, setPattern] = useState('')
@@ -868,7 +868,7 @@ function PatternsTab({ pack, packId }: { pack: Pack; packId: number }) {
                 <TableCell className="text-zinc-400 text-sm">{p.source || '-'}</TableCell>
                 <TableCell className="text-zinc-400 text-sm">{p.uploader || '-'}</TableCell>
                 <TableCell className="text-zinc-500 text-sm">
-                  {new Date(p.lastSeenAt).toLocaleDateString()}
+                  {new Date(p.lastSeenAt).toLocaleDateString(i18n.language)}
                 </TableCell>
                 <TableCell>
                   <button

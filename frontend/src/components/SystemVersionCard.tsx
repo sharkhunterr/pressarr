@@ -18,7 +18,7 @@ import { Button } from '@/components/ui/button'
 const KEY = ['system', 'version-check'] as const
 
 export function SystemVersionCard() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const qc = useQueryClient()
 
   const v = useQuery<VersionCheck>({
@@ -43,13 +43,10 @@ export function SystemVersionCard() {
         <div className="min-w-0">
           <CardTitle className="text-zinc-100 flex items-center gap-2">
             <Rocket className="size-5" />
-            {t('system.versionCard.title', 'Version de Pressarr')}
+            {t('system.versionCard.title')}
           </CardTitle>
           <p className="mt-1 text-sm text-zinc-500">
-            {t(
-              'system.versionCard.subtitle',
-              'Compare la version installée à la dernière release GitHub.'
-            )}
+            {t('system.versionCard.subtitle')}
           </p>
         </div>
         <Button
@@ -65,14 +62,14 @@ export function SystemVersionCard() {
             aria-hidden="true"
           />
           {force.isPending
-            ? t('system.versionCard.checking', 'Vérification…')
-            : t('system.versionCard.checkNow', 'Vérifier')}
+            ? t('system.versionCard.checking')
+            : t('system.versionCard.checkNow')}
         </Button>
       </CardHeader>
       <CardContent>
         {v.isPending && (
           <p className="text-xs text-zinc-500">
-            {t('system.versionCard.loading', 'Interrogation de GitHub…')}
+            {t('system.versionCard.loading')}
           </p>
         )}
         {v.isError && (
@@ -84,7 +81,7 @@ export function SystemVersionCard() {
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded border border-zinc-700 bg-zinc-900/60 px-2 py-0.5 text-xs">
               <span className="text-zinc-500">
-                {t('system.versionCard.installed', 'Installée')}
+                {t('system.versionCard.installed')}
               </span>
               <span className="font-mono font-semibold text-zinc-100">
                 v{data.current}
@@ -101,10 +98,7 @@ export function SystemVersionCard() {
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 rounded border border-amber-700/60 bg-amber-950/40 px-2 py-0.5 text-xs text-amber-300 hover:bg-amber-950/60"
-                title={t(
-                  'system.versionCard.viewReleaseTooltip',
-                  'Voir les notes de release sur GitHub'
-                )}
+                title={t('system.versionCard.viewReleaseTooltip')}
               >
                 <span className="font-mono text-amber-400 line-through decoration-amber-700">
                   v{data.current}
@@ -116,7 +110,7 @@ export function SystemVersionCard() {
             ) : (
               <span className="inline-flex items-center gap-1 rounded border border-emerald-800/50 bg-emerald-950/30 px-2 py-0.5 text-xs text-emerald-300">
                 <CheckCircle2 size={12} aria-hidden="true" />
-                {t('system.versionCard.upToDate', 'À jour')}
+                {t('system.versionCard.upToDate')}
               </span>
             )}
 
@@ -134,8 +128,9 @@ export function SystemVersionCard() {
         )}
         {data?.publishedAt && (
           <p className="mt-2 text-[10px] text-zinc-500">
-            {t('system.versionCard.publishedAt', 'Release publiée le')} :{' '}
-            {new Date(data.publishedAt).toLocaleString()}
+            {t('system.versionCard.publishedAt', {
+              date: new Date(data.publishedAt).toLocaleString(i18n.language),
+            })}
           </p>
         )}
       </CardContent>

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { Search, Loader2, Plus, Library } from 'lucide-react'
 import { toast } from 'sonner'
@@ -390,7 +390,7 @@ export default function AddMagazine() {
                   {/* Jours sans publication — chips rouge simple */}
                   <div className="grid gap-1.5">
                     <label className="text-sm font-medium text-zinc-300">
-                      Jours sans publication
+                      {t('addMagazine.daysWithoutPublication')}
                     </label>
                     <div className="flex gap-1 flex-wrap">
                       {[
@@ -438,25 +438,17 @@ export default function AddMagazine() {
                       })}
                     </div>
                     <p className="text-xs text-zinc-500">
-                      Jours rouges = pas d'édition (ex. dimanche pour la
-                      plupart des quotidiens FR).
+                      {t('addMagazine.redDaysHelp')}
                     </p>
                   </div>
 
                   {/* Groupes d'issues combinées — multi + typés */}
                   <div className="grid gap-1.5">
                     <label className="text-sm font-medium text-zinc-300">
-                      Groupes d'issues combinées
+                      {t('addMagazine.combinedGroups')}
                     </label>
                     <p className="text-xs text-zinc-500">
-                      Regroupe plusieurs jours consécutifs en <strong>1
-                      seule issue</strong> émise sur le dernier jour du
-                      groupe. Chaque groupe a un type
-                      (Régulier / Weekend / Spécial) qui pilote le badge
-                      affiché sur la row. Ex Le Monde : groupe
-                      (dim + lun) type Régulier pour l'édition combinée
-                      du lundi, groupe (sam) type Weekend pour l'édition
-                      WEEK-END du samedi.
+                      <Trans i18nKey="addMagazine.combinedGroupsHelp" components={{ bold: <strong /> }} />
                     </p>
                     <IssueGroupsEditor
                       groups={issueGroups}
@@ -469,7 +461,7 @@ export default function AddMagazine() {
               {['weekly', 'biweekly'].includes(manualFrequency) && (
                 <div className="grid gap-1.5 mt-2">
                   <label className="text-sm font-medium text-zinc-300">
-                    Jour de publication
+                    {t('addMagazine.releaseDay')}
                   </label>
                   <div className="flex flex-wrap gap-1">
                     <button
@@ -481,7 +473,7 @@ export default function AddMagazine() {
                           : 'bg-zinc-900 border-zinc-700 text-zinc-400'
                       }`}
                     >
-                      Auto
+                      {t('addMagazine.releaseAuto')}
                     </button>
                     {([
                       [0, 'addMagazine.mon'],
@@ -507,7 +499,7 @@ export default function AddMagazine() {
                     ))}
                   </div>
                   <p className="text-xs text-zinc-500">
-                    Auto = déduit du dernier numéro connu. Sinon les prévisions s'alignent sur ce jour.
+                    {t('addMagazine.releaseDayHelp')}
                   </p>
                 </div>
               )}
@@ -517,21 +509,20 @@ export default function AddMagazine() {
             <div className="border-t border-zinc-800 pt-4 space-y-4">
               <div>
                 <h3 className="text-sm font-semibold text-zinc-200">
-                  Recherche automatique
+                  {t('addMagazine.autoSearchTitle')}
                 </h3>
                 <p className="text-xs text-zinc-500 mt-0.5">
-                  Comportement du pipeline wanted → auto-grab pour ce magazine.
+                  {t('addMagazine.autoSearchHelp')}
                 </p>
               </div>
 
               <div className="flex items-center justify-between">
                 <div className="flex-1 pr-3">
                   <label className="text-sm font-medium text-zinc-300 block">
-                    Trier les résultats du plus récent au plus ancien
+                    {t('addMagazine.sortRecent')}
                   </label>
                   <p className="text-xs text-zinc-500 mt-0.5">
-                    Le ranker IA voit d'abord les releases récents.
-                    Défaut ON.
+                    {t('addMagazine.sortRecentHelp')}
                   </p>
                 </div>
                 <Switch
@@ -543,12 +534,12 @@ export default function AddMagazine() {
               <div className="grid gap-1.5">
                 <div className="flex items-baseline justify-between">
                   <label className="text-sm font-medium text-zinc-300">
-                    Exigence de correspondance du titre
+                    {t('addMagazine.titleMatch')}
                   </label>
                   <span className="text-xs font-mono text-zinc-400 tabular-nums">
                     {minTitleMatchOverride === ''
-                      ? 'Auto (80 %)'
-                      : `${minTitleMatchOverride} %`}
+                      ? t('addMagazine.titleMatchAuto', { value: 80 })
+                      : t('addMagazine.titleMatchValue', { value: minTitleMatchOverride })}
                   </span>
                 </div>
                 <input
@@ -561,15 +552,12 @@ export default function AddMagazine() {
                   className="w-full accent-purple-500 h-2 rounded-lg bg-zinc-800 cursor-pointer"
                 />
                 <div className="flex justify-between text-[10px] text-zinc-600 tabular-nums">
-                  <span>Souple (0)</span>
-                  <span>Strict (100)</span>
+                  <span>{t('addMagazine.titleMatchLoose')}</span>
+                  <span>{t('addMagazine.titleMatchStrict')}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <p className="text-xs text-zinc-500 flex-1 pr-2">
-                    Similarité minimale entre le titre du release et
-                    celui du magazine pour autoriser l'auto-grab. Monte
-                    (90+) pour un mag ambigu ("Le Monde" ≠ "Le Monde
-                    Diplomatique"). Baisse (70) pour un mag au nom court.
+                    {t('addMagazine.titleMatchHelp')}
                   </p>
                   {minTitleMatchOverride !== '' && (
                     <button
@@ -577,7 +565,7 @@ export default function AddMagazine() {
                       onClick={() => setMinTitleMatchOverride('')}
                       className="text-xs text-purple-400 hover:text-purple-300 shrink-0"
                     >
-                      Reset auto
+                      {t('addMagazine.titleMatchReset')}
                     </button>
                   )}
                 </div>

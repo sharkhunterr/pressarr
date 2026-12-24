@@ -40,20 +40,20 @@ export interface IssueGroup {
 
 const TYPE_META: Record<
   IssueGroupType,
-  { label: string; cls: string; badgeCls: string }
+  { labelKey: string; cls: string; badgeCls: string }
 > = {
   regular: {
-    label: 'Régulier',
+    labelKey: 'issueGroups.types.regular',
     cls: 'bg-zinc-900 border-zinc-700 text-zinc-300',
     badgeCls: 'bg-zinc-800 text-zinc-300 border-zinc-700',
   },
   weekend: {
-    label: 'Weekend',
+    labelKey: 'issueGroups.types.weekend',
     cls: 'bg-purple-900/50 border-purple-600 text-purple-200',
     badgeCls: 'bg-purple-500/15 text-purple-200 border-purple-500/30',
   },
   special: {
-    label: 'Spécial',
+    labelKey: 'issueGroups.types.special',
     cls: 'bg-amber-900/50 border-amber-600 text-amber-200',
     badgeCls: 'bg-amber-500/15 text-amber-200 border-amber-500/30',
   },
@@ -127,7 +127,7 @@ export function IssueGroupsEditor({ groups, excluded, onChange }: Props) {
     <div className="space-y-3">
       {groups.length === 0 && (
         <div className="text-xs text-zinc-500 italic">
-          Aucun groupe défini. Chaque jour non-exclu = 1 issue régulière.
+          {t('issueGroups.empty')}
         </div>
       )}
 
@@ -144,19 +144,19 @@ export function IssueGroupsEditor({ groups, excluded, onChange }: Props) {
               <span
                 className={`text-[10px] px-2 py-0.5 rounded border font-mono ${meta.cls}`}
               >
-                {group.label || meta.label}
+                {group.label || t(meta.labelKey)}
               </span>
               <Input
                 value={group.label ?? ''}
                 onChange={(e) => setLabel(idx, e.target.value)}
-                placeholder={`Label (optionnel — défaut « ${meta.label} »)`}
+                placeholder={t('issueGroups.labelPlaceholder', { name: t(meta.labelKey) })}
                 className="flex-1 h-7 text-xs bg-zinc-900 border-zinc-700 text-zinc-100"
               />
               <Button
                 variant="ghost"
                 size="icon-xs"
                 onClick={() => removeGroup(idx)}
-                title="Supprimer ce groupe"
+                title={t('issueGroups.remove')}
               >
                 <Trash2 className="size-3 text-red-400" />
               </Button>
@@ -165,7 +165,7 @@ export function IssueGroupsEditor({ groups, excluded, onChange }: Props) {
             {/* Type selector — chips */}
             <div className="flex flex-wrap gap-1">
               <span className="text-[10px] text-zinc-500 mr-1 self-center">
-                Type
+                {t('issueGroups.type')}
               </span>
               {TYPES.map((tp) => {
                 const active = tp === type
@@ -182,7 +182,7 @@ export function IssueGroupsEditor({ groups, excluded, onChange }: Props) {
                         : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:text-zinc-300')
                     }
                   >
-                    {meta2.label}
+                    {t(meta2.labelKey)}
                   </button>
                 )
               })}
@@ -209,12 +209,12 @@ export function IssueGroupsEditor({ groups, excluded, onChange }: Props) {
                     disabled={isExcluded}
                     title={
                       isExcluded
-                        ? "Jour exclu — impossible d'ajouter à un groupe"
+                        ? t('issueGroups.dayExcluded')
                         : inOtherGroup
-                          ? `Déjà dans Groupe ${findGroupOf(day) + 1} — clic pour déplacer ici`
+                          ? t('issueGroups.moveHere', { number: findGroupOf(day) + 1 })
                           : inThisGroup
-                            ? 'Clic pour retirer de ce groupe'
-                            : 'Clic pour ajouter à ce groupe'
+                            ? t('issueGroups.clickRemove')
+                            : t('issueGroups.clickAdd')
                     }
                     className={`px-2 py-1 text-xs rounded border transition-colors ${baseCls}`}
                   >
@@ -226,10 +226,10 @@ export function IssueGroupsEditor({ groups, excluded, onChange }: Props) {
 
             <div className="text-[10px] text-zinc-500">
               {group.days.length === 0
-                ? '⚠ Groupe vide — ajoute au moins un jour'
+                ? t('issueGroups.groupEmpty')
                 : group.days.length === 1
-                  ? '1 jour → 1 issue seule (utile pour tagger un type distinct au samedi par ex.)'
-                  : `${group.days.length} jours consécutifs coalescés en 1 issue émise sur le dernier jour`}
+                  ? t('issueGroups.singleDay')
+                  : t('issueGroups.merged', { count: group.days.length })}
             </div>
           </div>
         )
@@ -242,16 +242,16 @@ export function IssueGroupsEditor({ groups, excluded, onChange }: Props) {
         className="w-full"
       >
         <Plus className="size-3.5" />
-        Nouveau groupe
+        {t('issueGroups.newGroup')}
       </Button>
     </div>
   )
 }
 
-/** Retourne les meta (label + classes CSS) pour un type de groupe.
+/** Retourne les meta (clé de libellé + classes CSS) pour un type de groupe.
  *  Exposé pour le rendu du badge dans IssueRow — évite de dupliquer
  *  la palette entre l'éditeur et l'affichage. */
 export function issueGroupTypeMeta(type: IssueGroupType | string | null | undefined) {
-  const t = (type ?? 'regular') as IssueGroupType
-  return TYPE_META[t] ?? TYPE_META.regular
+  const key = (type ?? 'regular') as IssueGroupType
+  return TYPE_META[key] ?? TYPE_META.regular
 }
