@@ -316,7 +316,8 @@ async def _run_import(
                     db, file_path, issue_id, config
                 )
                 logger.info("[_run_import] import_file_for_issue returned: %s", result)
-                if result.get("success"):
+                # A rejected file must not be retried by filename below.
+                if result.get("success") or result.get("message", "").startswith("Rejected:"):
                     await db.commit()
                     logger.info("[_run_import] DB committed OK")
                     return result

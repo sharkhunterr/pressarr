@@ -259,6 +259,9 @@ _RE_YEAR_MONTH = re.compile(r"\b((?:19|20)\d{2})[-/.](0[1-9]|1[0-2])\b")
 # Day-month-year with month name: "27 Février 2025", "27 Feb 2025"
 # Built dynamically after month name lookup is ready (see below)
 
+# Month-year as scene and Usenet releases write it: 01.2027
+_RE_MONTH_YEAR = re.compile(r"\b(0[1-9]|1[0-2])[-/.]((?:19|20)\d{2})\b")
+
 # Standalone year
 _RE_YEAR = re.compile(r"\b((?:19|20)\d{2})\b")
 
@@ -405,6 +408,10 @@ def parse_magazine_filename(filename: str) -> ParseResult:
                 if ym_match:
                     result.year = int(ym_match.group(1))
                     result.month = int(ym_match.group(2))
+                elif my_match := _RE_MONTH_YEAR.search(working):
+                    working, my_match = _consume(working, _RE_MONTH_YEAR)
+                    result.month = int(my_match.group(1))
+                    result.year = int(my_match.group(2))
                 else:
                     # Extract year first (standalone 4-digit year)
                     working, y_match = _consume(working, _RE_YEAR)
@@ -445,15 +452,18 @@ def parse_magazine_filename(filename: str) -> ParseResult:
         # Clean up dashes/hyphens at boundaries
         title = working.strip(" -–")
         # Collapse whitespace
-        title = re.sub(r"\s+", " ", title).strip()
+        title = re.sub(r"\s+", " ", title).strip(" -–,;")
 
         # 11. Fallback: if no issue number found, check for a bare trailing
         #     number in the title (e.g. "Picsou Magazine 328")
         if result.number is None and title:
             bare_trail = re.search(r"\s(\d{1,5})$", title)
             if bare_trail:
-                result.number = int(bare_trail.group(1))
-                title = title[:bare_trail.start()].strip()
+                number = int(bare_trail.group(1))
+                title = title[:bare_trail.start()].strip(" -–,;")
+                # "December 2025 - January 2026": the leftover is a second year.
+                if not (result.year and 1900 <= number <= 2099):
+                    result.number = number
 
         result.title = title
 
