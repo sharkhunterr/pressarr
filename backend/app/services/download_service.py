@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.download_client import DownloadClient
+from app.models.indexer_config import IndexerConfig
 from app.models.issue import Issue
 from app.schemas.search import GrabResponse
 from app.services.history_service import create_event
@@ -324,6 +325,7 @@ async def grab_release(
     try:
         client = _instantiate_client(client_record)
         if protocol == "torrent":
+            client.trusted_urls = await _indexer_urls(db)
             download_id = await client.add_torrent(download_url, category="pressarr")
         else:
             download_id = await client.add_nzb(download_url, category="pressarr")
@@ -496,6 +498,7 @@ async def grab_pack_release(
     try:
         client = _instantiate_client(client_record)
         if protocol == "torrent":
+            client.trusted_urls = await _indexer_urls(db)
             download_id = await client.add_torrent(download_url, category="pressarr")
         else:
             download_id = await client.add_nzb(download_url, category="pressarr")
@@ -592,6 +595,12 @@ async def _select_client(db: AsyncSession, protocol: str) -> DownloadClient | No
         )
     )
     return result.scalars().first()
+
+
+async def _indexer_urls(db: AsyncSession) -> tuple[str, ...]:
+    """Addresses of the enabled indexers."""
+    rows = await db.execute(select(IndexerConfig.url).where(IndexerConfig.enabled.is_(True)))
+    return tuple(rows.scalars())
 
 
 def _instantiate_client(record: DownloadClient):
@@ -714,12 +723,20 @@ def _apply_path_mapping(path_str: str, remote_path: str | None, local_path: str 
 def _resolve_save_path(item, remote_path: str | None = None, local_path: str | None = None) -> Path | None:
     """Resolve the exact file/folder path for a torrent item.
 
-    Strict mode: returns ONLY base_path/torrent_name.
+    Strict mode: returns ONLY the client's content path or base_path/torrent_name.
     No fallback, no directory scanning. If the exact path doesn't exist,
     returns None so the caller reports an error.
     """
     mapped_save_path = _apply_path_mapping(item.save_path, remote_path, local_path)
     base_path = Path(mapped_save_path)
+
+    # The file on disk need not be named after the torrent. A torrent without
+    # a root folder reports the download folder here: never import all of it.
+    if item.content_path:
+        content = Path(_apply_path_mapping(item.content_path, remote_path, local_path))
+        if content != base_path and content.exists():
+            return content
+
     torrent_name = item.name if item.name else None
 
     if not torrent_name:
