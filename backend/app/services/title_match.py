@@ -30,6 +30,8 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from app.parser.magazine_parser import MONTH_NAMES, normalize_title
+
 _STOP = {
     # Articles / prépositions FR/EN
     "le", "la", "les", "du", "de", "des", "un", "une", "au", "aux", "d", "l",
@@ -137,3 +139,38 @@ def title_match_score(candidate: str, magazine_title: str) -> float:
     if not union:
         return 0.0
     return 100.0 * len(common) / len(union)
+
+
+_EDITION = re.compile(r"\b(usa|us|uk)\b")
+_WEEKDAY_BEFORE_DATE = re.compile(
+    r"(?<![a-z])(monday|tuesday|wednesday|thursday|friday|saturday|sunday"
+    r"|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)"
+    r"[\s._,-]+(?=(?:the[\s._-]+)?(?:\d|(?:"
+    + "|".join(sorted(MONTH_NAMES, key=len, reverse=True))
+    + r")(?![a-z])))"
+)
+
+
+def _title_words(text: str) -> list[str]:
+    text = re.sub(r"[^\w\s]|_", " ", normalize_title(text or ""))
+    return _EDITION.sub(" ", text).split()
+
+
+def exact_title_match(parsed_title: str | None, release: str, *wanted: str | None) -> bool:
+    """True when a release names this magazine and nothing else.
+
+    Unlike ``title_match_score`` no word is ignored ("Journal", "Magazine");
+    only the edition tag and a weekday written in front of the date are.
+    """
+    words = _title_words(parsed_title or "")
+    if not words:
+        return False
+    targets = [t for t in (_title_words(w) for w in wanted if w) if t]
+    found = _WEEKDAY_BEFORE_DATE.search(_strip_accents(release.lower()))
+    weekday = found.group(1) if found else None
+    for target in targets:
+        if words == target:
+            return True
+        if weekday and weekday not in target and words[-1] == weekday and words[:-1] == target:
+            return True
+    return False
