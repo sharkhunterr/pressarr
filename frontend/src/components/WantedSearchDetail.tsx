@@ -13,8 +13,13 @@
  *   - WantedSearchNowModal (bouton "Recherche maintenant" sur issue)
  *
  * Le composant ne fait aucune requête réseau — juste render un
- * WantedSearchResultDTO passé en prop.
+ * WantedSearchResultDTO passé en prop. Le grab est délégué au parent
+ * (`onGrab`) ; sans lui, aucun bouton n'est affiché.
  */
+import { Check, Download, Loader2 } from 'lucide-react'
+
+import { releaseLink } from '@/api/search'
+import { Button } from '@/components/ui/button'
 
 // Ré-exporte les types depuis le module dédié pour que les callers
 // n'aient qu'un seul import.
@@ -36,6 +41,8 @@ export interface WantedSearchCandidate {
   is_winner: boolean
   dropped_reason: string | null
   matched_queries?: string[]
+  download_url?: string
+  protocol?: string
 }
 
 export interface WantedSearchWinner {
@@ -56,7 +63,7 @@ function scoreColor(score: number): string {
   return 'text-zinc-500'
 }
 
-function verdictBadge(verdict: string): { label: string; cls: string } {
+function verdictBadge(verdict: string): { label: string; cls: string } | null {
   switch (verdict) {
     case 'picked':
       return { label: 'IA ✓', cls: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' }
@@ -64,10 +71,27 @@ function verdictBadge(verdict: string): { label: string; cls: string } {
       return { label: 'IA veto', cls: 'bg-red-500/20 text-red-300 border border-red-500/30' }
     case 'not_picked':
       return { label: 'IA –', cls: 'bg-zinc-800 text-zinc-400 border border-zinc-700' }
-    case 'skipped':
     default:
-      return { label: 'IA off', cls: 'bg-zinc-900 text-zinc-500 border border-zinc-800' }
+      return null
   }
+}
+
+const DROP_LABELS: [prefix: string, label: string][] = [
+  ['date mismatch', 'autre date'],
+  ['rule:', 'exclus par une règle'],
+  ['blocklisted', 'en blocklist'],
+  ['different publication', 'autre publication'],
+  ['non-English edition', 'autre langue'],
+]
+
+function dropSummary(dropped: WantedSearchCandidate[]): string {
+  const counts = new Map<string, number>()
+  for (const c of dropped) {
+    const label =
+      DROP_LABELS.find(([prefix]) => c.dropped_reason?.startsWith(prefix))?.[1] ?? 'autre motif'
+    counts.set(label, (counts.get(label) ?? 0) + 1)
+  }
+  return [...counts].map(([label, n]) => `${n} ${label}`).join(', ')
 }
 
 function rulesBadge(verdict: string): { label: string; cls: string } | null {
@@ -78,9 +102,17 @@ function rulesBadge(verdict: string): { label: string; cls: string } | null {
 
 export interface WantedSearchDetailProps {
   data: Record<string, unknown>
+  onGrab?: (candidate: WantedSearchCandidate) => void
+  grabbingGuid?: string | null
+  grabbedGuids?: string[]
 }
 
-export function WantedSearchDetail({ data }: WantedSearchDetailProps) {
+export function WantedSearchDetail({
+  data,
+  onGrab,
+  grabbingGuid = null,
+  grabbedGuids = [],
+}: WantedSearchDetailProps) {
   const candidates = (data.candidates as WantedSearchCandidate[]) || []
   const winner = data.winner as WantedSearchWinner | null | undefined
   const totals = data.totals as {
@@ -125,6 +157,7 @@ export function WantedSearchDetail({ data }: WantedSearchDetailProps) {
     success: data.auto_grab_success as boolean | null | undefined,
     message: data.auto_grab_message as string | null | undefined,
   }
+  const winnerCandidate = candidates.find((c) => c.is_winner)
   // Winner peut être null (aucun candidat) OU construit depuis les
   // champs racine (winner_guid, winner_title, winner_confidence).
   const winnerResolved: WantedSearchWinner | null = winner
@@ -134,17 +167,41 @@ export function WantedSearchDetail({ data }: WantedSearchDetailProps) {
           guid: data.winner_guid as string,
           title: data.winner_title as string,
           confidence: (data.winner_confidence as number) ?? 0,
-          python_score: 0,
-          ai_verdict: '',
-          ai_confidence: null,
-          indexer: '',
-          quality: '',
+          python_score: winnerCandidate?.python_score ?? 0,
+          ai_verdict: winnerCandidate?.ai_verdict ?? '',
+          ai_confidence: winnerCandidate?.ai_confidence ?? null,
+          indexer: winnerCandidate?.indexer ?? '',
+          quality: winnerCandidate?.quality ?? '',
           auto_grab_eligible: !!autoGrabResolved.eligible,
         }
       : null
 
   const dropped = candidates.filter((c) => c.dropped_reason)
   const active = candidates.filter((c) => !c.dropped_reason)
+  const queries = (data.queries ?? data.queries_used) as string[] | undefined
+
+  const grabButton = (c: WantedSearchCandidate) => {
+    if (!onGrab || !releaseLink(c.download_url ?? '', c.guid)) return null
+    const done = grabbedGuids.includes(c.guid)
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        className="h-6 px-2 text-[11px] shrink-0"
+        disabled={done || grabbingGuid !== null}
+        onClick={() => onGrab(c)}
+      >
+        {grabbingGuid === c.guid ? (
+          <Loader2 className="size-3 animate-spin" />
+        ) : done ? (
+          <Check className="size-3" />
+        ) : (
+          <Download className="size-3" />
+        )}
+        {done ? 'Envoyé' : 'Télécharger'}
+      </Button>
+    )
+  }
 
   return (
     <div className="space-y-3">
@@ -162,25 +219,30 @@ export function WantedSearchDetail({ data }: WantedSearchDetailProps) {
               </span>
             )}
           </div>
-          <div className="text-sm text-zinc-100 break-all">{winnerResolved.title}</div>
+          <div className="flex items-start justify-between gap-2">
+            <div className="text-sm text-zinc-100 break-all">{winnerResolved.title}</div>
+            {winnerCandidate && !winnerCandidate.dropped_reason && grabButton(winnerCandidate)}
+          </div>
           {winnerResolved.indexer && (
             <div className="text-xs text-zinc-500 mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
               <span>indexer: {winnerResolved.indexer}</span>
               <span>qualité: {winnerResolved.quality}</span>
               <span>python: {winnerResolved.python_score.toFixed(1)}</span>
-              <span>
-                IA: {winnerResolved.ai_verdict}
-                {winnerResolved.ai_confidence != null
-                  ? ` (${(winnerResolved.ai_confidence * 100).toFixed(0)}%)`
-                  : ''}
-              </span>
+              {winnerResolved.ai_verdict && winnerResolved.ai_verdict !== 'skipped' && (
+                <span>
+                  IA: {winnerResolved.ai_verdict}
+                  {winnerResolved.ai_confidence != null
+                    ? ` (${(winnerResolved.ai_confidence * 100).toFixed(0)}%)`
+                    : ''}
+                </span>
+              )}
             </div>
           )}
         </div>
       )}
       {!winnerResolved && candidates.length > 0 && (
         <div className="rounded border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-200">
-          Aucun winner (tous les candidats ont été filtrés par rules/blocklist).
+          Aucun winner{dropped.length > 0 ? ` — rejetés : ${dropSummary(dropped)}` : ''}.
         </div>
       )}
       {!winnerResolved && candidates.length === 0 && (
@@ -190,13 +252,13 @@ export function WantedSearchDetail({ data }: WantedSearchDetailProps) {
       )}
 
       {/* Queries envoyées à Prowlarr */}
-      {Array.isArray(data.queries) && (data.queries as string[]).length > 0 && (
+      {queries && queries.length > 0 && (
         <div className="rounded border border-zinc-800 bg-zinc-900/40 p-2.5">
           <div className="text-[10px] uppercase tracking-wide text-zinc-500 mb-1.5">
-            Queries envoyées à Prowlarr ({(data.queries as string[]).length})
+            Queries envoyées à Prowlarr ({queries.length})
           </div>
           <div className="flex flex-wrap gap-1">
-            {(data.queries as string[]).map((q, i) => (
+            {queries.map((q, i) => (
               <span
                 key={i}
                 className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700"
@@ -287,6 +349,7 @@ export function WantedSearchDetail({ data }: WantedSearchDetailProps) {
                   <th className="text-center px-2 py-1.5 font-medium">Rules</th>
                   <th className="text-center px-2 py-1.5 font-medium">IA</th>
                   <th className="text-right px-2 py-1.5 font-medium">Final %</th>
+                  {onGrab && <th className="px-2 py-1.5" />}
                 </tr>
               </thead>
               <tbody>
@@ -332,21 +395,26 @@ export function WantedSearchDetail({ data }: WantedSearchDetailProps) {
                         )}
                       </td>
                       <td className="px-2 py-1.5 text-center">
-                        <span
-                          className={`text-[10px] px-1.5 py-0.5 rounded ${vb.cls}`}
-                          title={c.ai_reason ?? undefined}
-                        >
-                          {vb.label}
-                          {c.ai_confidence != null && (
-                            <span className="ml-1 opacity-70">
-                              {(c.ai_confidence * 100).toFixed(0)}%
-                            </span>
-                          )}
-                        </span>
+                        {vb ? (
+                          <span
+                            className={`text-[10px] px-1.5 py-0.5 rounded ${vb.cls}`}
+                            title={c.ai_reason ?? undefined}
+                          >
+                            {vb.label}
+                            {c.ai_confidence != null && (
+                              <span className="ml-1 opacity-70">
+                                {(c.ai_confidence * 100).toFixed(0)}%
+                              </span>
+                            )}
+                          </span>
+                        ) : (
+                          <span className="text-zinc-600">–</span>
+                        )}
                       </td>
                       <td className={`px-2 py-1.5 text-right font-mono ${scoreColor(c.final_score)}`}>
                         {c.final_score.toFixed(1)}
                       </td>
+                      {onGrab && <td className="px-2 py-1.5 text-right">{grabButton(c)}</td>}
                     </tr>
                   )
                 })}

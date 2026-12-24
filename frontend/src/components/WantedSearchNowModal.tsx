@@ -12,7 +12,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Loader2, RotateCw, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { wantedSearchNow, type WantedSearchResultDTO } from '@/api/search'
+import { errorDetail } from '@/api/client'
+import { grabRelease, wantedSearchNow, type WantedSearchResultDTO } from '@/api/search'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -21,7 +22,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { WantedSearchDetail } from '@/components/WantedSearchDetail'
+import { WantedSearchDetail, type WantedSearchCandidate } from '@/components/WantedSearchDetail'
 
 interface Props {
   issueId: number | null
@@ -34,11 +35,48 @@ export function WantedSearchNowModal({ issueId, magazineId, onClose }: Props) {
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<WantedSearchResultDTO | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [grabbing, setGrabbing] = useState<string | null>(null)
+  const [grabbed, setGrabbed] = useState<string[]>([])
+
+  const grab = async (c: WantedSearchCandidate) => {
+    if (!result) return
+    setGrabbing(c.guid)
+    try {
+      const res = await grabRelease(
+        result.issue_id,
+        c.download_url ?? '',
+        c.title,
+        c.protocol ?? 'torrent',
+        c.guid,
+        result.magazine_id,
+      )
+      if (!res.downloadId) {
+        toast.error(res.message)
+        return
+      }
+      setGrabbed((guids) => [...guids, c.guid])
+      toast.success(res.message)
+      for (const key of [
+        ['issues', result.magazine_id],
+        ['queue'],
+        ['activity-counters'],
+        ['activity-list'],
+        ['history'],
+      ]) {
+        qc.invalidateQueries({ queryKey: key })
+      }
+    } catch (e) {
+      toast.error(errorDetail(e) ?? (e as Error).message)
+    } finally {
+      setGrabbing(null)
+    }
+  }
 
   const run = async (id: number) => {
     setLoading(true)
     setError(null)
     setResult(null)
+    setGrabbed([])
     toast.loading(
       'Recherche en cours — Prowlarr + IA + rules · peut prendre 30-90s…',
       { id: `wanted-search-${id}` },
@@ -114,7 +152,12 @@ export function WantedSearchNowModal({ issueId, magazineId, onClose }: Props) {
           )}
 
           {result && !loading && (
-            <WantedSearchDetail data={result as unknown as Record<string, unknown>} />
+            <WantedSearchDetail
+              data={result as unknown as Record<string, unknown>}
+              onGrab={grab}
+              grabbingGuid={grabbing}
+              grabbedGuids={grabbed}
+            />
           )}
         </div>
 
