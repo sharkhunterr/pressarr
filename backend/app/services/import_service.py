@@ -97,6 +97,13 @@ def apply_template(
             return None
 
     year_i = _to_int(year)
+    if number is None and year_i is not None and _to_int(month) is not None:
+        # No issue number: "Title - 2027-01" rather than "Title - 000 (2027-01)".
+        result = re.sub(
+            r"\{number(?::[^}]*)?\}\s*\(\s*(\{year[^}]*\}-\{month[^}]*\})\s*\)",
+            r"\1",
+            result,
+        )
     month_i = _to_int(month)
     day_i = _to_int(day)
     number_i = number if isinstance(number, int) else _to_int(number)
@@ -202,6 +209,16 @@ async def extract_cover(pdf_path: str | Path, output_dir: str | Path) -> str | N
     return await loop.run_in_executor(None, _extract)
 
 
+def free_path(dest: Path) -> Path:
+    """Return dest, or "name (n).ext" if something already exists there."""
+    candidate = dest
+    counter = 2
+    while candidate.exists():
+        candidate = dest.with_name(f"{dest.stem} ({counter}){dest.suffix}")
+        counter += 1
+    return candidate
+
+
 async def import_file(
     file_path: Path,
     library_path: Path,
@@ -245,6 +262,11 @@ async def import_file(
 
     dest = library_path / new_name
     dest.parent.mkdir(parents=True, exist_ok=True)
+    # Re-importing a file onto itself is a no-op.
+    if dest.exists() and file_path.exists() and dest.samefile(file_path):
+        return dest
+    # Never write over a file already in the library.
+    dest = free_path(dest)
 
     # Check disk space
     usage = shutil.disk_usage(dest.parent)
@@ -988,13 +1010,6 @@ async def process_downloaded_file(
                 _act.mark_done(activity_id, hint="Déjà importé — pas de gain qualité")
                 return {"success": False, "issue_id": issue.id, "message": "Not a quality upgrade"}
 
-        # Remove old file
-        old_path = Path(existing_file.path)
-        if old_path.exists():
-            old_path.unlink()
-        await db.delete(existing_file)
-        await db.flush()
-
     # 5. Get library path from root folder
     rf_result = await db.execute(
         select(RootFolder).where(RootFolder.id == magazine.root_folder_id)
@@ -1047,6 +1062,14 @@ async def process_downloaded_file(
         )
         _act.mark_error(activity_id, str(e))
         return {"success": False, "issue_id": issue.id, "message": str(e)}
+
+    # The upgrade replaces the old file only once the new one is copied.
+    if existing_file:
+        old_path = Path(existing_file.path)
+        if old_path.exists() and old_path != dest:
+            old_path.unlink()
+        await db.delete(existing_file)
+        await db.flush()
 
     # 7. If another issue already owns a file at the same path, deduplicate
     #    by appending a numeric suffix (never steal another issue's file).
@@ -1162,6 +1185,9 @@ async def import_file_for_issue(
     file_path: Path,
     issue_id: int,
     config,
+    source_type: str = "manual",
+    source_pack_id: int | None = None,
+    source_release_title: str | None = None,
 ) -> dict:
     """Import a downloaded file directly for a known issue (skips filename parsing).
 
@@ -1210,13 +1236,8 @@ async def import_file_for_issue(
             "message": "Magazine not found",
         }
 
-    # 2. If issue already has a file, replace it
-    if issue.file:
-        old_path = Path(issue.file.path)
-        if old_path.exists():
-            old_path.unlink()
-        await db.delete(issue.file)
-        await db.flush()
+    # 2. An existing file is replaced only after the new copy succeeds.
+    existing_file = issue.file
 
     # 3. Get library path
     rf_result = await db.execute(
@@ -1269,6 +1290,10 @@ async def import_file_for_issue(
             "message": str(e),
         }
 
+    if existing_file:
+        await db.delete(existing_file)
+        await db.flush()
+
     # 6. If another issue already owns a file at the same path, deduplicate
     existing_at_path = await db.execute(
         select(IssueFile).where(IssueFile.path == str(dest))
@@ -1319,6 +1344,12 @@ async def import_file_for_issue(
     # 8. Update issue status
     issue.status = "available"
     await db.flush()
+
+    # The old file goes only once the new one is recorded.
+    if existing_file:
+        old_path = Path(existing_file.path)
+        if old_path != dest:
+            old_path.unlink(missing_ok=True)
 
     # 9. Extract cover
     covers_dir = (
