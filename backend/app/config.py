@@ -340,6 +340,11 @@ class Config:
             "{title} {day_pad} {month_en} {year}",
             # Fallback mois seul (numéro annuel / hebdo sans jour connu)
             "{title} {month_fr} {year}",
+            # Mensuels : les uploaders Usenet écrivent "Title - December 2026"
+            # ou "Title 2026" (jamais de jour).
+            "{title} {month_en} {year}",
+            "{title} {month_pad}.{year}",
+            "{title} {year}",
         ]
         self.ai_ranker_prompt: str = (
             "Tu reçois une liste de releases candidates pour un "

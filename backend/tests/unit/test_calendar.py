@@ -645,3 +645,39 @@ class TestGetCalendar:
         )
         assert len(entries) == 1
         assert entries[0]["magazine_id"] == mag1.id
+
+
+@pytest.mark.asyncio
+async def test_monthly_forecast_is_promoted_ahead_of_cover_date(test_session, seed, monkeypatch):
+    """A monthly title is searched ~5 weeks early; a weekly one is not."""
+    from datetime import date, timedelta
+
+    from app.models.issue import Issue
+    from app.models.magazine import Magazine
+    from app.services import calendar_service, wanted_search_service
+
+    monkeypatch.setattr(
+        wanted_search_service, "trigger_wanted_search_in_background", lambda _iid: None,
+    )
+    today = date.today()
+    monthly = Magazine(title="M", title_slug="m-promo", frequency="monthly", **seed)
+    weekly = Magazine(title="W", title_slug="w-promo", frequency="weekly", **seed)
+    test_session.add_all([monthly, weekly])
+    await test_session.flush()
+
+    def fc(mag, days):
+        d = today + timedelta(days=days)
+        return Issue(
+            magazine_id=mag.id, publication_date=d, year=d.year, month=d.month,
+            day=d.day, status="upcoming", monitored=True, is_special=False,
+            is_forecast=True,
+        )
+
+    near_m, far_m, near_w = fc(monthly, 30), fc(monthly, 60), fc(weekly, 3)
+    test_session.add_all([near_m, far_m, near_w])
+    await test_session.flush()
+
+    assert await calendar_service.promote_due_forecasts(test_session) == 1
+    assert near_m.status == "wanted"
+    assert far_m.status == "upcoming"
+    assert near_w.status == "upcoming"

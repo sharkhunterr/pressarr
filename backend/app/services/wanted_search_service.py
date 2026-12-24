@@ -38,6 +38,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
@@ -49,7 +50,7 @@ from sqlalchemy.orm import selectinload
 
 from app.models.issue import Issue
 from app.models.magazine import Magazine
-from app.parser.magazine_parser import parse_magazine_filename
+from app.parser.magazine_parser import MONTH_NAMES, parse_magazine_filename
 from app.services.title_match import exact_title_match
 
 logger = logging.getLogger(__name__)
@@ -95,6 +96,8 @@ class ScoredCandidate:
     parsed_year: int | None = None
     parsed_month: int | None = None
     parsed_day: int | None = None
+    # Every month the release name covers ("January-February 2027" -> (1, 2)).
+    parsed_months: tuple[int, ...] = ()
     parsed_title: str | None = None
 
     python_score: float = 0.0
@@ -181,7 +184,7 @@ def _build_query_context(magazine: Magazine, issue: Issue) -> dict[str, Any]:
     year = issue.year
     month = issue.month
     day = issue.day
-    return {
+    ctx = {
         "title": title,
         "number": number,
         "year": year,
@@ -192,6 +195,11 @@ def _build_query_context(magazine: Magazine, issue: Issue) -> dict[str, Any]:
         "month_fr": _MONTHS_FR[month - 1] if month and 1 <= month <= 12 else None,
         "month_en": _MONTHS_EN[month - 1] if month and 1 <= month <= 12 else None,
     }
+    # Templates that reference a None value are skipped: a monthly issue has no
+    # real day.
+    if _is_coarse_frequency(magazine.frequency):
+        ctx["day"] = ctx["day_pad"] = None
+    return ctx
 
 
 def _render_template(template: str, ctx: dict[str, Any]) -> str | None:
@@ -436,7 +444,7 @@ async def _apply_ai_ranker(
             _months_en = ["january","february","march","april","may","june",
                           "july","august","september","october","november","december"]
             y, m = issue.year, issue.month
-            d = issue.day
+            d = None if _is_coarse_frequency(magazine.frequency) else issue.day
             formats = []
             if d:
                 formats.extend([
@@ -490,11 +498,52 @@ async def _apply_ai_ranker(
     return result.applied_mode, result.run_id, per_candidate
 
 
+_COARSE_FREQUENCIES = {
+    "monthly", "bimonthly", "bi-monthly", "quarterly", "biannual",
+    "semiannual", "annual", "yearly", "mensuel", "bimestriel",
+    "trimestriel", "semestriel", "annuel",
+}
+_RE_MONTH_WORD = re.compile(r"[a-zà-ÿ]+", re.IGNORECASE)
+_RE_MONTH_NUM_RANGE = re.compile(
+    r"(?<!\d)(\d{1,2})\s*[-_./]\s*(\d{1,2})"
+    r"(?=[\s._-]+(?:19|20)\d{2}|[._-]?(?:19|20)\d{2})"
+)
+
+
+def _is_coarse_frequency(frequency: str | None) -> bool:
+    """True when issues of this magazine are identified by month, not day."""
+    return (frequency or "").strip().lower() in _COARSE_FREQUENCIES
+
+
+def _release_months(title: str) -> tuple[int, ...]:
+    """Every month a release name covers: names plus numeric ranges.
+
+    "Traveller UK - January-February 2027" -> (1, 2);
+    "Traveller UK 07_08 2026" and "Traveller 1-2.2027" -> (7, 8) / (1, 2).
+    """
+    found: list[int] = []
+    for word in _RE_MONTH_WORD.findall(title):
+        w = word.lower()
+        if len(w) < 3:
+            continue
+        m = MONTH_NAMES.get(w)
+        if m and m not in found:
+            found.append(m)
+    for a, b in _RE_MONTH_NUM_RANGE.findall(title):
+        a, b = int(a), int(b)
+        if 1 <= a < b <= 12:
+            for m in range(a, b + 1):
+                if m not in found:
+                    found.append(m)
+    return tuple(found)
+
+
 def _candidate_matches_issue(
     cand: "ScoredCandidate",
     issue: Issue,
     date_tolerance_days: int = 0,
     weekend_days: list[int] | None = None,
+    coarse: bool = False,
 ) -> bool:
     """Vérifie qu'un candidat correspond à l'issue cible (date OU numéro).
 
@@ -524,9 +573,17 @@ def _candidate_matches_issue(
         if cand.parsed_year != issue.year:
             return False
         if issue.month:
-            if cand.parsed_month is None:
+            months = set(cand.parsed_months)
+            if cand.parsed_month is not None:
+                months.add(cand.parsed_month)
+            if not months:
                 return False
-            if cand.parsed_month != issue.month:
+            if coarse:
+                # Monthly or slower titles are never identified by day;
+                # a release covering several months ("Jan-Feb 2027")
+                # matches each of them.
+                return issue.month in months
+            if cand.parsed_month != issue.month and issue.month not in months:
                 return False
             if issue.day:
                 if cand.parsed_day is None:
@@ -817,6 +874,7 @@ async def run_wanted_search(
             parsed_year=parsed.year,
             parsed_month=parsed.month,
             parsed_day=parsed.day,
+            parsed_months=_release_months(raw.title),
             parsed_title=(parsed.title or None),
             python_score=py_score,
             rules_verdict="excluded" if excluded else "neutral",
@@ -857,6 +915,7 @@ async def run_wanted_search(
             c, issue,
             date_tolerance_days=mag_tol,
             weekend_days=mag_weekend_days,
+            coarse=_is_coarse_frequency(getattr(magazine, "frequency", None)),
         ):
             date_matched.append(c)
         else:

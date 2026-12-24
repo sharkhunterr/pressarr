@@ -115,11 +115,24 @@ class ProwlarrClient(IndexerBase):
         if indexer_ids is not None:
             params["indexerIds"] = indexer_ids
         headers = {"X-Api-Key": self.api_key}
-        resp = await self._client.get(
-            f"{self.url}/api/v1/search", params=params, headers=headers
-        )
-        resp.raise_for_status()
-        return [self._parse_result(r) for r in resp.json()]
+        # An indexer answers at most one page (100 for Newznab). A full page
+        # means older matches exist, so ask for the next ones, up to
+        # _MAX_PAGES (Prowlarr forwards offset/limit to the indexer).
+        out: list[RawSearchResult] = []
+        for page in range(self._MAX_PAGES):
+            page_params = dict(params, limit=self._PAGE_SIZE, offset=page * self._PAGE_SIZE)
+            resp = await self._client.get(
+                f"{self.url}/api/v1/search", params=page_params, headers=headers
+            )
+            resp.raise_for_status()
+            rows = resp.json()
+            out.extend(self._parse_result(r) for r in rows)
+            if len(rows) < self._PAGE_SIZE:
+                break
+        return out
+
+    _PAGE_SIZE = 100
+    _MAX_PAGES = 3
 
     _CAPS_CACHE: dict[str, tuple[float, dict[int, set[int]]]] = {}
     _CAPS_TTL_S = 300.0
