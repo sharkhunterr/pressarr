@@ -203,6 +203,12 @@ export default function DownloadClients() {
     if (form.password) {
       payload.password = form.password
     }
+    // SABnzbd: the "API Key" box is the username field — save it as the
+    // API key too, the way handleTest sends it, or grabs go out with an
+    // empty apikey and SABnzbd answers 403.
+    if (usesApiKey(form.clientType) && form.username) {
+      payload.apiKey = form.username
+    }
     if (editingId !== null) {
       updateMutation.mutate({ id: editingId, data: payload })
     } else {

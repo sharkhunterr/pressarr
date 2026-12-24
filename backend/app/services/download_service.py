@@ -324,9 +324,9 @@ async def grab_release(
     try:
         client = _instantiate_client(client_record)
         if protocol == "torrent":
-            download_id = await client.add_torrent(download_url, category="pressarr")
+            download_id = await client.add_torrent(download_url, category=client_record.category or "pressarr")
         else:
-            download_id = await client.add_nzb(download_url, category="pressarr")
+            download_id = await client.add_nzb(download_url, category=client_record.category or "pressarr")
 
         # Register grab for later import tracking (multi-target routing).
         # Si N grabs distincts convergent vers le MÊME download_id (cas
@@ -496,9 +496,9 @@ async def grab_pack_release(
     try:
         client = _instantiate_client(client_record)
         if protocol == "torrent":
-            download_id = await client.add_torrent(download_url, category="pressarr")
+            download_id = await client.add_torrent(download_url, category=client_record.category or "pressarr")
         else:
-            download_id = await client.add_nzb(download_url, category="pressarr")
+            download_id = await client.add_nzb(download_url, category=client_record.category or "pressarr")
 
         if download_id:
             if download_id in _processed_downloads:
@@ -633,7 +633,9 @@ def _instantiate_client(record: DownloadClient):
         return SABnzbdClient(
             host=record.host,
             port=record.port,
-            api_key=record.api_key or "",
+            # Clients saved before the settings page sent apiKey keep
+            # the key in username.
+            api_key=record.api_key or record.username or "",
             use_ssl=record.use_ssl,
         )
     elif client_type == "nzbget":
@@ -681,7 +683,8 @@ def _instantiate_client_from_dict(cfg: dict):
         from app.download_clients.sabnzbd import SABnzbdClient
         return SABnzbdClient(
             host=cfg["host"], port=cfg["port"],
-            api_key=cfg["api_key"] or "", use_ssl=cfg["use_ssl"],
+            api_key=cfg["api_key"] or cfg.get("username") or "",
+            use_ssl=cfg["use_ssl"],
         )
     elif client_type == "nzbget":
         from app.download_clients.nzbget import NZBGetClient

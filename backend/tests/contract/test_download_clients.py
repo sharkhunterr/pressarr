@@ -487,7 +487,8 @@ class TestSABnzbdClient:
                         "name": "Completed NZB",
                         "status": "Completed",
                         "bytes": 104857600,
-                        "storage": "/downloads/complete",
+                        # SABnzbd reports the job's own folder as storage
+                        "storage": "/downloads/complete/Completed NZB.1",
                     }]},
                 })
             return httpx.Response(200, json={})
@@ -498,7 +499,10 @@ class TestSABnzbdClient:
         assert status is not None
         assert status.status == "completed"
         assert status.progress == 1.0
+        # Split like qBittorrent: parent folder + the item's real folder name,
+        # so the import pipeline's save_path / name lands on the job folder.
         assert status.save_path == "/downloads/complete"
+        assert status.name == "Completed NZB.1"
 
     @pytest.mark.asyncio
     async def test_test_connection_success(self, client: SABnzbdClient):
@@ -521,6 +525,129 @@ class TestSABnzbdClient:
 
         assert is_valid is False
         assert "Connection refused" in message
+
+    @pytest.mark.asyncio
+    async def test_falls_back_to_root_api_path(self, client: SABnzbdClient):
+        """SABnzbd with an empty URL base answers at /api, not /sabnzbd/api."""
+        seen: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append(request.url.path)
+            if request.url.path == "/api":
+                return httpx.Response(200, json={"version": "4.5.1"})
+            return httpx.Response(404)
+
+        client._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        is_valid, message = await client.test_connection()
+        assert is_valid is True
+        assert "4.5.1" in message
+        assert client.base_url == "http://localhost:8080/api"
+
+        # The resolved path is kept: no second probe of /sabnzbd/api.
+        await client.test_connection()
+        # the classic path is probed once; after that the resolved path is kept
+        assert seen.count("/sabnzbd/api") == 1
+        assert set(seen[1:]) == {"/api"}
+
+    @pytest.mark.asyncio
+    async def test_keeps_classic_api_path(self, client: SABnzbdClient):
+        """SABnzbd with the classic /sabnzbd URL base keeps working unchanged."""
+        seen: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append(request.url.path)
+            if request.url.path == "/sabnzbd/api":
+                return httpx.Response(200, json={"version": "3.7.2"})
+            return httpx.Response(404)
+
+        client._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        is_valid, _ = await client.test_connection()
+        assert is_valid is True
+        assert set(seen) == {"/sabnzbd/api"}
+
+    @pytest.mark.asyncio
+    async def test_redirect_on_classic_path_falls_back_to_root_api(self, client: SABnzbdClient):
+        """SABnzbd 5.x with an empty URL base 302s /sabnzbd/api to "/" (not a 404)."""
+        seen: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append(request.url.path)
+            if request.url.path == "/api":
+                return httpx.Response(200, json={"version": "5.1.3"})
+            return httpx.Response(302, headers={"location": "/"})
+
+        client._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        is_valid, message = await client.test_connection()
+        assert is_valid is True
+        assert "5.1.3" in message
+        assert client.base_url == "http://localhost:8080/api"
+        await client.test_connection()
+        # the classic path is probed once; after that the resolved path is kept
+        assert seen.count("/sabnzbd/api") == 1
+        assert set(seen[1:]) == {"/api"}
+
+    @pytest.mark.asyncio
+    async def test_wrong_api_key_fails_the_test(self, client: SABnzbdClient):
+        """`version` is open in SABnzbd; the connection test must also prove the key."""
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.params.get("mode") == "version":
+                return httpx.Response(200, json={"version": "5.2.0"})
+            return httpx.Response(200, json={"status": False, "error": "API Key Incorrect"})
+
+        client._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        is_valid, message = await client.test_connection()
+        assert is_valid is False
+        assert "API Key Incorrect" in message
+
+    @pytest.mark.asyncio
+    async def test_failed_test_message_does_not_leak_the_api_key(self, client: SABnzbdClient):
+        """The 403 text echoes the request URL; the key must not reach the UI."""
+        client.api_key = "supersecretkey123"
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.params.get("mode") == "version":
+                return httpx.Response(200, json={"version": "5.2.0"})
+            return httpx.Response(403)
+
+        client._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        is_valid, message = await client.test_connection()
+        assert is_valid is False
+        assert "403" in message
+        assert "supersecretkey123" not in message
+
+    def test_httpx_request_log_is_redacted(self, caplog):
+        import logging
+
+        import app.download_clients.sabnzbd  # noqa: F401  (installs the filter)
+
+        with caplog.at_level(logging.INFO, logger="httpx"):
+            logging.getLogger("httpx").info(
+                'HTTP Request: %s %s "%s"', "GET",
+                "http://sabnzbd:8080/api?apikey=supersecretkey123&output=json", "HTTP/1.1 200 OK",
+            )
+        assert "supersecretkey123" not in caplog.text
+        assert "apikey=***" in caplog.text
+
+    @pytest.mark.asyncio
+    async def test_redirect_on_both_paths_fails(self, client: SABnzbdClient):
+        """A redirect must never be mistaken for a working API path."""
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(302, headers={"location": "/"})
+
+        client._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        is_valid, message = await client.test_connection()
+        assert is_valid is False
+        assert "302" in message
+
+    @pytest.mark.asyncio
+    async def test_404_on_both_paths_fails(self, client: SABnzbdClient):
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(404)
+
+        client._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        is_valid, message = await client.test_connection()
+        assert is_valid is False
+        assert "404" in message
 
     @pytest.mark.asyncio
     async def test_parse_timeleft(self, client: SABnzbdClient):
