@@ -12,6 +12,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
@@ -74,10 +75,10 @@ function formatBytes(bytes: number): string {
   return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${units[i]}`
 }
 
-function formatIssueLabel(row: FileManagerRow): string {
+function formatIssueLabel(row: FileManagerRow, t: TFunction): string {
   if (!row.issue) return '—'
   const parts: string[] = []
-  if (row.issue.number != null) parts.push(`N°${row.issue.number}`)
+  if (row.issue.number != null) parts.push(t('files.issueNumber', { number: row.issue.number }))
   if (row.issue.year != null) {
     const ym =
       row.issue.month != null
@@ -137,7 +138,7 @@ export default function Files() {
   const deleteMut = useMutation({
     mutationFn: (id: number) => deleteFile(id, true),
     onSuccess: () => {
-      toast.success(t('files.deleteOk', 'Fichier supprimé'))
+      toast.success(t('files.deleteOk'))
       qc.invalidateQueries({ queryKey: ['files'] })
       setDeleteTarget(null)
     },
@@ -147,7 +148,7 @@ export default function Files() {
   const detachMut = useMutation({
     mutationFn: (id: number) => assignFile(id, { issueId: null }),
     onSuccess: () => {
-      toast.success(t('files.detachOk', 'Fichier détaché'))
+      toast.success(t('files.detachOk'))
       qc.invalidateQueries({ queryKey: ['files'] })
     },
     onError: (e: Error) => toast.error(e.message),
@@ -162,22 +163,22 @@ export default function Files() {
       <div className="flex items-center gap-3">
         <FilesIcon className="size-6 text-violet-400" />
         <h1 className="text-2xl font-bold text-zinc-100">
-          {t('files.title', 'File Manager')}
+          {t('files.title')}
         </h1>
         {data && (
           <div className="ml-auto flex gap-2 flex-wrap text-xs">
             <Badge variant="outline" className="border-zinc-700 text-zinc-300">
-              {data.total} {t('files.matching', 'résultats')}
+              {t('files.matching', { count: data.total })}
             </Badge>
             <Badge variant="outline" className="border-emerald-800 text-emerald-400">
-              {data.totalAssigned} {t('files.assigned', 'assignés')}
+              {t('files.assigned', { count: data.totalAssigned })}
             </Badge>
             <Badge variant="outline" className="border-amber-800 text-amber-400">
-              {data.totalUnassigned} {t('files.unassigned', 'non-assignés')}
+              {t('files.unassigned', { count: data.totalUnassigned })}
             </Badge>
             {data.totalMissingOnDisk > 0 && (
               <Badge variant="outline" className="border-red-800 text-red-400">
-                {data.totalMissingOnDisk} {t('files.missingOnDisk', 'manquants sur disque')}
+                {t('files.missingOnDisk', { count: data.totalMissingOnDisk })}
               </Badge>
             )}
           </div>
@@ -192,7 +193,7 @@ export default function Files() {
             <Input
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder={t('files.searchPlaceholder', 'Nom de fichier ou chemin…')}
+              placeholder={t('files.searchPlaceholder')}
               className="pl-8 bg-zinc-900 border-zinc-700 text-zinc-100"
             />
             {searchInput && (
@@ -214,11 +215,11 @@ export default function Files() {
             }}
           >
             <SelectTrigger className="bg-zinc-900 border-zinc-700 text-zinc-100">
-              <SelectValue placeholder={t('files.magazineAll', 'Tous les magazines')} />
+              <SelectValue placeholder={t('files.magazineAll')} />
             </SelectTrigger>
             <SelectContent className="bg-zinc-900 border-zinc-700 max-h-72">
               <SelectItem value="all">
-                {t('files.magazineAll', 'Tous les magazines')}
+                {t('files.magazineAll')}
               </SelectItem>
               {magazines
                 .slice()
@@ -242,9 +243,9 @@ export default function Files() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="bg-zinc-900 border-zinc-700">
-              <SelectItem value="all">{t('files.assignedAll', 'Tous')}</SelectItem>
-              <SelectItem value="yes">{t('files.assignedYes', 'Assignés')}</SelectItem>
-              <SelectItem value="no">{t('files.assignedNo', 'Non-assignés')}</SelectItem>
+              <SelectItem value="all">{t('files.assignedAll')}</SelectItem>
+              <SelectItem value="yes">{t('files.assignedYes')}</SelectItem>
+              <SelectItem value="no">{t('files.assignedNo')}</SelectItem>
             </SelectContent>
           </Select>
 
@@ -256,10 +257,10 @@ export default function Files() {
             }}
           >
             <SelectTrigger className="bg-zinc-900 border-zinc-700 text-zinc-100">
-              <SelectValue placeholder={t('files.formatAll', 'Tous formats')} />
+              <SelectValue placeholder={t('files.formatAll')} />
             </SelectTrigger>
             <SelectContent className="bg-zinc-900 border-zinc-700">
-              <SelectItem value="all">{t('files.formatAll', 'Tous formats')}</SelectItem>
+              <SelectItem value="all">{t('files.formatAll')}</SelectItem>
               <SelectItem value="pdf">PDF</SelectItem>
               <SelectItem value="epub">EPUB</SelectItem>
               <SelectItem value="cbr">CBR</SelectItem>
@@ -275,7 +276,7 @@ export default function Files() {
         <CardHeader className="pb-2">
           <CardTitle className="text-sm font-medium text-zinc-300 flex items-center gap-2">
             <FolderOpen className="size-4" />
-            {t('files.listTitle', 'Fichiers')}
+            {t('files.listTitle')}
             {isLoading && <Loader2 className="size-3 animate-spin ml-2" />}
           </CardTitle>
         </CardHeader>
@@ -287,7 +288,7 @@ export default function Files() {
           )}
           {!isError && data && data.records.length === 0 && (
             <p className="p-6 text-center text-sm text-zinc-500">
-              {t('files.empty', 'Aucun fichier ne correspond à ces filtres.')}
+              {t('files.empty')}
             </p>
           )}
           {data && data.records.length > 0 && (
@@ -295,25 +296,25 @@ export default function Files() {
               <TableHeader className="bg-zinc-900/60">
                 <TableRow className="border-zinc-800">
                   <TableHead className="text-zinc-400">
-                    {t('files.colFilename', 'Fichier')}
+                    {t('files.colFilename')}
                   </TableHead>
                   <TableHead className="text-zinc-400">
-                    {t('files.colMagazine', 'Magazine')}
+                    {t('files.colMagazine')}
                   </TableHead>
                   <TableHead className="text-zinc-400">
-                    {t('files.colIssue', 'Issue')}
+                    {t('files.colIssue')}
                   </TableHead>
                   <TableHead className="text-zinc-400">
-                    {t('files.colFormat', 'Format')}
+                    {t('files.colFormat')}
                   </TableHead>
                   <TableHead className="text-zinc-400 text-right">
-                    {t('files.colSize', 'Taille')}
+                    {t('files.colSize')}
                   </TableHead>
                   <TableHead className="text-zinc-400">
-                    {t('files.colImported', 'Importé le')}
+                    {t('files.colImported')}
                   </TableHead>
                   <TableHead className="text-zinc-400 text-right">
-                    {t('files.colActions', 'Actions')}
+                    {t('files.colActions')}
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -338,7 +339,7 @@ export default function Files() {
                           variant="outline"
                           className="mt-1 border-red-800/60 bg-red-950/30 text-red-400 text-[9px]"
                         >
-                          {t('files.missingOnDiskBadge', 'Fichier absent sur disque')}
+                          {t('files.missingOnDiskBadge')}
                         </Badge>
                       )}
                     </TableCell>
@@ -352,7 +353,7 @@ export default function Files() {
                       </button>
                     </TableCell>
                     <TableCell className="text-sm text-zinc-300">
-                      {formatIssueLabel(r)}
+                      {formatIssueLabel(r, t)}
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" className="border-zinc-700 text-zinc-300 uppercase text-[9px]">
@@ -375,10 +376,10 @@ export default function Files() {
                           variant="ghost"
                           onClick={() => setAssignTarget(r)}
                           className="h-7 text-violet-400 hover:text-violet-300 hover:bg-zinc-800"
-                          title={t('files.assignHint', 'Réassigner à un autre magazine/issue')}
+                          title={t('files.assignHint')}
                         >
                           <ExternalLink className="size-3 mr-1" />
-                          {t('files.assign', 'Réassigner')}
+                          {t('files.assign')}
                         </Button>
                         {r.issue && (
                           <Button
@@ -387,10 +388,7 @@ export default function Files() {
                             onClick={() => detachMut.mutate(r.id)}
                             disabled={detachMut.isPending}
                             className="h-7 text-amber-400 hover:text-amber-300 hover:bg-zinc-800"
-                            title={t(
-                              'files.detachHint',
-                              'Détacher de l\'issue (garde le fichier sous le magazine)',
-                            )}
+                            title={t('files.detachHint')}
                           >
                             <Unlink className="size-3" />
                           </Button>
@@ -400,7 +398,7 @@ export default function Files() {
                           variant="ghost"
                           onClick={() => setDeleteTarget(r)}
                           className="h-7 text-red-400 hover:text-red-300 hover:bg-zinc-800"
-                          title={t('files.deleteHint', 'Supprimer (fichier disque + entrée DB)')}
+                          title={t('files.deleteHint')}
                         >
                           <Trash2 className="size-3" />
                         </Button>
@@ -418,10 +416,13 @@ export default function Files() {
       {data && data.total > PAGE_SIZE && (
         <div className="flex items-center justify-between text-xs text-zinc-400">
           <div>
-            {t('files.pageInfo', 'Page')} {data.page} / {totalPages} —{' '}
-            {(data.page - 1) * data.pageSize + 1}–
-            {Math.min(data.page * data.pageSize, data.total)} {t('files.of', 'sur')}{' '}
-            {data.total}
+            {t('files.pageInfo', {
+              page: data.page,
+              totalPages,
+              from: (data.page - 1) * data.pageSize + 1,
+              to: Math.min(data.page * data.pageSize, data.total),
+              total: data.total,
+            })}
           </div>
           <div className="flex gap-1">
             <Button
@@ -467,21 +468,18 @@ export default function Files() {
           <DialogContent className="bg-zinc-950 border-zinc-800">
             <DialogHeader>
               <DialogTitle className="text-zinc-100">
-                {t('files.deleteConfirmTitle', 'Supprimer ce fichier ?')}
+                {t('files.deleteConfirmTitle')}
               </DialogTitle>
               <DialogDescription className="text-zinc-400">
                 <div className="font-mono text-xs break-all py-1">
                   {deleteTarget.filename}
                 </div>
-                {t(
-                  'files.deleteConfirmBody',
-                  'Le fichier sera supprimé du disque ET l\'entrée retirée de la base. Action irréversible.',
-                )}
+                {t('files.deleteConfirmBody')}
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
               <Button variant="outline" onClick={() => setDeleteTarget(null)}>
-                {t('common.cancel', 'Annuler')}
+                {t('common.cancel')}
               </Button>
               <Button
                 variant="destructive"
@@ -491,7 +489,7 @@ export default function Files() {
                 {deleteMut.isPending && (
                   <Loader2 className="size-3 mr-1 animate-spin" />
                 )}
-                {t('files.deleteDo', 'Supprimer')}
+                {t('common.delete')}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -539,7 +537,7 @@ function AssignDialog({
     mutationFn: () =>
       assignFile(file.id, { issueId: issueId, magazineId }),
     onSuccess: () => {
-      toast.success(t('files.assignOk', 'Fichier réassigné'))
+      toast.success(t('files.assignOk'))
       onDone()
     },
     onError: (e: Error) => toast.error(e.message),
@@ -550,7 +548,7 @@ function AssignDialog({
       <DialogContent className="sm:max-w-xl bg-zinc-950 border-zinc-800">
         <DialogHeader>
           <DialogTitle className="text-zinc-100">
-            {t('files.assignTitle', 'Réassigner ce fichier')}
+            {t('files.assignTitle')}
           </DialogTitle>
           <DialogDescription className="font-mono text-xs text-zinc-400 break-all">
             {file.filename}
@@ -560,7 +558,7 @@ function AssignDialog({
         <div className="grid gap-4 py-2">
           <div className="grid gap-1.5">
             <label className="text-xs font-medium text-zinc-300">
-              {t('files.assignMagazine', 'Magazine')}
+              {t('files.assignMagazine')}
             </label>
             <Select
               value={String(magazineId)}
@@ -587,7 +585,7 @@ function AssignDialog({
 
           <div className="grid gap-1.5">
             <label className="text-xs font-medium text-zinc-300 flex items-center gap-2">
-              {t('files.assignIssue', 'Issue')}
+              {t('files.assignIssue')}
               {issuesLoading && <Loader2 className="size-3 animate-spin" />}
             </label>
             <Select
@@ -599,11 +597,11 @@ function AssignDialog({
               </SelectTrigger>
               <SelectContent className="bg-zinc-900 border-zinc-700 max-h-72">
                 <SelectItem value="none">
-                  — {t('files.assignDetach', 'Détacher (aucun issue)')} —
+                  — {t('files.assignDetach')} —
                 </SelectItem>
                 {sortedIssues.map((i) => (
                   <SelectItem key={i.id} value={String(i.id)}>
-                    {i.number != null ? `N°${i.number} ` : ''}
+                    {i.number != null ? `${t('files.issueNumber', { number: i.number })} ` : ''}
                     {i.year != null
                       ? `(${i.month != null ? String(i.month).padStart(2, '0') + '/' : ''}${i.year})`
                       : ''}
@@ -612,17 +610,14 @@ function AssignDialog({
               </SelectContent>
             </Select>
             <p className="text-[10px] text-zinc-500">
-              {t(
-                'files.assignHelp',
-                'Détacher garde le fichier sous le magazine mais sans l\'attacher à un issue précis (visible dans « Non-assignés »).',
-              )}
+              {t('files.assignHelp')}
             </p>
           </div>
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
-            {t('common.cancel', 'Annuler')}
+            {t('common.cancel')}
           </Button>
           <Button
             className="bg-violet-600 hover:bg-violet-500 text-white"
@@ -630,7 +625,7 @@ function AssignDialog({
             disabled={mut.isPending}
           >
             {mut.isPending && <Loader2 className="size-3 mr-1 animate-spin" />}
-            {t('files.assignDo', 'Appliquer')}
+            {t('files.assignDo')}
           </Button>
         </DialogFooter>
       </DialogContent>

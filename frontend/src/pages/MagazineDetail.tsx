@@ -1,6 +1,6 @@
 import { Fragment, useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Eye,
@@ -687,7 +687,7 @@ export default function MagazineDetail() {
         // Range = distance en numéro entre les 2 voisins ; sert de
         // référence propre pour la tolérance. Indépendant de p.number.
         localRange = Math.abs(next.number - prev.number)
-        reason = `voisins #${prev.number} → #${next.number}`
+        reason = t('magazineDetail.neighbors.between', { prev: prev.number, next: next.number })
       } else if (prev) {
         // Extrémité droite : extrapole depuis prev + step estimé
         // depuis prev-1 (si dispo).
@@ -695,14 +695,14 @@ export default function MagazineDetail() {
         const step = prev2 ? prev.number - prev2.number : 1
         expected = prev.number + step
         localRange = Math.abs(step)
-        reason = `voisin précédent #${prev.number} (step ${step >= 0 ? '+' : ''}${step})`
+        reason = t('magazineDetail.neighbors.previous', { number: prev.number, step: `${step >= 0 ? '+' : ''}${step}` })
       } else if (next) {
         // Extrémité gauche
         const next2 = pts[i + 2]
         const step = next2 ? next2.number - next.number : 1
         expected = next.number - step
         localRange = Math.abs(step)
-        reason = `voisin suivant #${next.number} (step ${step >= 0 ? '+' : ''}${step})`
+        reason = t('magazineDetail.neighbors.next', { number: next.number, step: `${step >= 0 ? '+' : ''}${step}` })
       }
       if (expected == null || expected <= 0) continue
 
@@ -716,7 +716,7 @@ export default function MagazineDetail() {
       }
     }
     return map
-  }, [issues])
+  }, [issues, t])
 
   // Estimate frequency from issue numbers and their dates.
   // Uses the ratio (days between issues) / (number difference) to compute
@@ -937,16 +937,16 @@ export default function MagazineDetail() {
   // d'un 2ᵉ bouton — l'user clique juste Refresh et tout est cohérent.
   async function handleRefresh() {
     setRefreshing(true)
-    const tid = toast.loading('Refresh en cours…')
+    const tid = toast.loading(t('magazineDetail.refreshing'))
     try {
       await refreshMetadata(magazineId)
       const sync = await resyncMagazineIssues(magazineId)
       invalidateMagazine()
       invalidateIssues()
       const parts: string[] = []
-      if (sync.deleted > 0) parts.push(`${sync.deleted} supprimée(s)`)
+      if (sync.deleted > 0) parts.push(t('magazineDetail.issuesRemoved', { count: sync.deleted }))
       const regen = sync.backlogCreated + sync.forecastsCreated
-      if (regen > 0) parts.push(`${regen} régénérée(s)`)
+      if (regen > 0) parts.push(t('magazineDetail.issuesRegenerated', { count: regen }))
       toast.success(
         parts.length > 0 ? parts.join(' · ') : t('magazineDetail.refreshed'),
         { id: tid, duration: 5000 },
@@ -961,19 +961,19 @@ export default function MagazineDetail() {
   const [searchingWanted, setSearchingWanted] = useState(false)
   async function handleSearchWanted() {
     setSearchingWanted(true)
-    const tid = toast.loading('Lancement recherche wanted…')
+    const tid = toast.loading(t('magazineDetail.wantedSearch.starting'))
     try {
       const res = await searchWantedMagazine(magazineId)
       if (res.queued === 0) {
-        toast.info('Aucune issue wanted à rechercher', { id: tid })
+        toast.info(t('magazineDetail.wantedSearch.nothing'), { id: tid })
       } else {
         toast.success(
-          `${res.queued} recherche(s) lancée(s) — voir /activity pour le déroulé`,
+          t('magazineDetail.wantedSearch.queued', { count: res.queued }),
           { id: tid, duration: 6000 },
         )
       }
     } catch (e) {
-      toast.error(`Échec : ${(e as Error).message}`, { id: tid })
+      toast.error(t('magazineDetail.failedWith', { message: (e as Error).message }), { id: tid })
     } finally {
       setSearchingWanted(false)
     }
@@ -1257,7 +1257,7 @@ export default function MagazineDetail() {
                   </Badge>
                   {magazine.isPlaceholder && (
                     <Badge className="bg-amber-500/90 text-amber-950 border border-amber-300/60 text-[10px]">
-                      À compléter
+                      {t('magazineDetail.placeholderBadge')}
                     </Badge>
                   )}
                 </div>
@@ -1296,7 +1296,7 @@ export default function MagazineDetail() {
                   size="sm"
                   onClick={handleRefresh}
                   disabled={refreshing}
-                  title="Recharge les métadonnées (Wikidata/Google Books/BnF) ET régularise la liste des issues (purge doublons wanted, regénère selon la config actuelle — weekend_days, excluded_days). Préserve les available."
+                  title={t('magazineDetail.refreshHint')}
                 >
                   {refreshing ? (
                     <Loader2 className="size-3.5 animate-spin" />
@@ -1326,23 +1326,23 @@ export default function MagazineDetail() {
                   size="sm"
                   onClick={handleSearchWanted}
                   disabled={searchingWanted}
-                  title="Lance le pipeline wanted_search (Prowlarr + IA + rules + auto-grab) sur toutes les issues wanted de ce magazine"
+                  title={t('magazineDetail.wantedSearch.hint')}
                 >
                   {searchingWanted ? (
                     <Loader2 className="size-3.5 animate-spin text-purple-400" />
                   ) : (
                     <Sparkles className="size-3.5 text-purple-400" />
                   )}
-                  Recherche wanted
+                  {t('magazineDetail.wantedSearch.button')}
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => setAiRefreshOpen(true)}
-                  title="Refresh multi-issues : métadonnées classiques + IA texte + IA vision"
+                  title={t('magazineDetail.aiRefresh.hint')}
                 >
                   <Sparkles className="size-3.5 text-purple-400" />
-                  Refresh IA…
+                  {t('magazineDetail.aiRefresh.button')}
                 </Button>
 <Button
                   variant="outline"
@@ -1395,23 +1395,23 @@ export default function MagazineDetail() {
                 size="sm"
                 onClick={handleSearchWanted}
                 disabled={searchingWanted}
-                title="Lance le pipeline wanted_search (Prowlarr + IA + rules + auto-grab) sur toutes les issues wanted de ce magazine"
+                title={t('magazineDetail.wantedSearch.hint')}
               >
                 {searchingWanted ? (
                   <Loader2 className="size-3.5 animate-spin text-purple-400" />
                 ) : (
                   <Sparkles className="size-3.5 text-purple-400" />
                 )}
-                Recherche wanted
+                {t('magazineDetail.wantedSearch.button')}
               </Button>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setAiRefreshOpen(true)}
-                title="Refresh multi-issues avec métadonnées + IA"
+                title={t('magazineDetail.aiRefresh.hintShort')}
               >
                 <Sparkles className="size-3.5 text-purple-400" />
-                Refresh IA…
+                {t('magazineDetail.aiRefresh.button')}
               </Button>
 <Button
                 variant="outline"
@@ -1464,12 +1464,10 @@ export default function MagazineDetail() {
         <div className="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="text-sm font-medium text-amber-200">
-              Magazine créé automatiquement — à finaliser
+              {t('magazineDetail.placeholderBanner.title')}
             </div>
             <div className="text-xs text-amber-300/80 mt-1">
-              Ce magazine a été créé par un pack. Vérifie et complète
-              la fréquence, le root folder, la qualité et le titre
-              avant de laisser tourner les auto-grabs.
+              {t('magazineDetail.placeholderBanner.body')}
             </div>
           </div>
           <Button
@@ -1477,7 +1475,7 @@ export default function MagazineDetail() {
             onClick={openEdit}
             className="bg-amber-500 text-amber-950 hover:bg-amber-400 shrink-0"
           >
-            Compléter
+            {t('magazineDetail.placeholderBanner.action')}
           </Button>
         </div>
       )}
@@ -1499,18 +1497,18 @@ export default function MagazineDetail() {
             )}
           </TabsTrigger>
           <TabsTrigger value="activity">
-            Activités
+            {t('magazineDetail.tabActivities')}
             {activityRunningCount > 0 && (
               <span
                 className="ml-1.5 inline-flex items-center gap-1 rounded-full bg-violet-500/20 text-violet-200 border border-violet-500/40 text-[10px] px-1.5 py-0.5"
-                title={`${activityRunningCount} en cours`}
+                title={t('magazineDetail.runningCount', { count: activityRunningCount })}
               >
                 <span className="size-1.5 rounded-full bg-violet-400 animate-pulse" />
                 {activityRunningCount}
               </span>
             )}
           </TabsTrigger>
-          <TabsTrigger value="history">Historique</TabsTrigger>
+          <TabsTrigger value="history">{t('history.title')}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="issues">
@@ -1610,7 +1608,7 @@ export default function MagazineDetail() {
                       currentDir={issueSortDir}
                       onSort={toggleIssueSort}
                     />
-                    <TableHead className="text-zinc-400">Type</TableHead>
+                    <TableHead className="text-zinc-400">{t('magazineDetail.ruleType')}</TableHead>
                     <SortableHead
                       label={t('issues.issueTitle')}
                       sortKey="title"
@@ -1618,7 +1616,7 @@ export default function MagazineDetail() {
                       currentDir={issueSortDir}
                       onSort={toggleIssueSort}
                     />
-                    <TableHead className="text-zinc-400">Prix</TableHead>
+                    <TableHead className="text-zinc-400">{t('magazineDetail.columnPrice')}</TableHead>
                     <TableHead className="text-zinc-400">ISSN</TableHead>
                     <SortableHead
                       label={t('issues.status')}
@@ -1628,7 +1626,7 @@ export default function MagazineDetail() {
                       onSort={toggleIssueSort}
                     />
                     <TableHead className="text-zinc-400">{t('issues.fileInfo')}</TableHead>
-                    <TableHead className="text-zinc-400">Source</TableHead>
+                    <TableHead className="text-zinc-400">{t('issues.source')}</TableHead>
                     <TableHead className="text-zinc-400">{t('issues.actions')}</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -2384,13 +2382,10 @@ export default function MagazineDetail() {
                 <div className="flex items-center justify-between">
                   <div className="flex-1 pr-3">
                     <label className="text-sm font-medium text-zinc-300 block">
-                      Recherche auto (wanted)
+                      {t('magazineDetail.autoSearch.enabledLabel')}
                     </label>
                     <p className="text-xs text-zinc-500 mt-0.5">
-                      Pipeline auto Prowlarr + IA + rules. OFF = ce
-                      magazine est ignoré par le scheduler et les
-                      auto-triggers. Les recherches manuelles restent
-                      possibles.
+                      {t('magazineDetail.autoSearch.enabledHint')}
                     </p>
                   </div>
                   <Switch
@@ -2402,21 +2397,20 @@ export default function MagazineDetail() {
                 <div className="border-t border-zinc-800 pt-3 space-y-4">
                   <div>
                     <h3 className="text-sm font-semibold text-zinc-200">
-                      Recherche automatique
+                      {t('magazineDetail.autoSearch.title')}
                     </h3>
                     <p className="text-xs text-zinc-500 mt-0.5">
-                      Comportement du pipeline wanted → auto-grab pour ce magazine.
+                      {t('magazineDetail.autoSearch.subtitle')}
                     </p>
                   </div>
 
                   <div className="flex items-center justify-between">
                     <div className="flex-1 pr-3">
                       <label className="text-sm font-medium text-zinc-300 block">
-                        Trier les résultats du plus récent au plus ancien
+                        {t('magazineDetail.autoSearch.sortRecent')}
                       </label>
                       <p className="text-xs text-zinc-500 mt-0.5">
-                        Le ranker IA voit d'abord les releases récents.
-                        Défaut ON.
+                        {t('magazineDetail.autoSearch.sortRecentHint')}
                       </p>
                     </div>
                     <Switch
@@ -2433,12 +2427,13 @@ export default function MagazineDetail() {
                   <div className="rounded-lg border border-zinc-800 bg-zinc-900/30 p-3 grid gap-4">
                     <div>
                       <div className="text-sm font-semibold text-zinc-200">
-                        Conditions pour auto-grab
+                        {t('magazineDetail.autoSearch.conditions')}
                       </div>
                       <div className="text-[11px] text-zinc-500 mt-0.5">
-                        Les 2 filtres ci-dessous sont <strong>cumulatifs</strong> :
-                        le release doit passer <strong>les deux</strong> pour
-                        que l'auto-grab se déclenche.
+                        <Trans
+                          i18nKey="magazineDetail.autoSearch.conditionsHint"
+                          components={{ strong: <strong /> }}
+                        />
                       </div>
                     </div>
 
@@ -2446,12 +2441,12 @@ export default function MagazineDetail() {
                     <div className="grid gap-1.5">
                       <div className="flex items-baseline justify-between">
                         <label className="text-sm font-medium text-zinc-300">
-                          1. Similarité du titre release / magazine
+                          {t('magazineDetail.autoSearch.titleGate')}
                         </label>
                         <span className="text-xs font-mono text-zinc-400 tabular-nums">
                           {editMinTitleOverride === ''
-                            ? 'Auto (80 %)'
-                            : `${editMinTitleOverride} %`}
+                            ? t('magazineDetail.autoSearch.autoPercent', { value: 80 })
+                            : t('magazineDetail.autoSearch.percent', { value: editMinTitleOverride })}
                         </span>
                       </div>
                       <input
@@ -2464,18 +2459,15 @@ export default function MagazineDetail() {
                         className="w-full accent-purple-500 h-2 rounded-lg bg-zinc-800 cursor-pointer"
                       />
                       <div className="flex justify-between text-[10px] text-zinc-600 tabular-nums">
-                        <span>Souple (0)</span>
-                        <span>Strict (100)</span>
+                        <span>{t('magazineDetail.autoSearch.loose')}</span>
+                        <span>{t('magazineDetail.autoSearch.strict')}</span>
                       </div>
                       <div className="flex items-start justify-between gap-2">
                         <p className="text-xs text-zinc-500 flex-1">
-                          Compare fuzzy (Levenshtein) <strong>le nom
-                          du fichier release</strong> vs <strong>le
-                          titre du magazine</strong>. Bloque les grabs
-                          off-topic : « Le Monde du Plein Air » vs
-                          « Le Monde » donne ~35 %, refusé à 80. Monte
-                          (90+) pour un mag ambigu, baisse (60-70) si le
-                          nom est court ou stylisé.
+                          <Trans
+                            i18nKey="magazineDetail.autoSearch.titleGateHint"
+                            components={{ strong: <strong /> }}
+                          />
                         </p>
                         {editMinTitleOverride !== '' && (
                           <button
@@ -2483,7 +2475,7 @@ export default function MagazineDetail() {
                             onClick={() => setEditMinTitleOverride('')}
                             className="text-xs text-purple-400 hover:text-purple-300 shrink-0"
                           >
-                            Reset auto
+                            {t('magazineDetail.autoSearch.reset')}
                           </button>
                         )}
                       </div>
@@ -2493,12 +2485,12 @@ export default function MagazineDetail() {
                     <div className="grid gap-1.5">
                       <div className="flex items-baseline justify-between">
                         <label className="text-sm font-medium text-zinc-300">
-                          2. Score composite Python + IA
+                          {t('magazineDetail.autoSearch.scoreGate')}
                         </label>
                         <span className="text-xs font-mono text-zinc-400 tabular-nums">
                           {editAutoGrabThresholdOverride === ''
-                            ? 'Auto (défaut global)'
-                            : `${editAutoGrabThresholdOverride} %`}
+                            ? t('magazineDetail.autoSearch.autoGlobal')
+                            : t('magazineDetail.autoSearch.percent', { value: editAutoGrabThresholdOverride })}
                         </span>
                       </div>
                       <input
@@ -2511,18 +2503,15 @@ export default function MagazineDetail() {
                         className="w-full accent-purple-500 h-2 rounded-lg bg-zinc-800 cursor-pointer"
                       />
                       <div className="flex justify-between text-[10px] text-zinc-600 tabular-nums">
-                        <span>Permissif (0)</span>
-                        <span>Strict (100)</span>
+                        <span>{t('magazineDetail.autoSearch.permissive')}</span>
+                        <span>{t('magazineDetail.autoSearch.strict')}</span>
                       </div>
                       <div className="flex items-start justify-between gap-2">
                         <p className="text-xs text-zinc-500 flex-1">
-                          Score <strong>composite</strong> agrégé par le
-                          pipeline : parser Python (date, numéro, format,
-                          quality, seeders) fusionné avec le verdict IA
-                          ranker. Détermine la <strong>confiance globale</strong>
-                          dans le winner. Baisse (65) pour un mag facile
-                          à retrouver, monte (85+) pour un mag qui doit
-                          rester prudent.
+                          <Trans
+                            i18nKey="magazineDetail.autoSearch.scoreGateHint"
+                            components={{ strong: <strong /> }}
+                          />
                         </p>
                         {editAutoGrabThresholdOverride !== '' && (
                           <button
@@ -2530,7 +2519,7 @@ export default function MagazineDetail() {
                             onClick={() => setEditAutoGrabThresholdOverride('')}
                             className="text-xs text-purple-400 hover:text-purple-300 shrink-0"
                           >
-                            Reset auto
+                            {t('magazineDetail.autoSearch.reset')}
                           </button>
                         )}
                       </div>
@@ -2567,7 +2556,7 @@ export default function MagazineDetail() {
                     className="bg-zinc-900 border-zinc-700 text-zinc-100 font-mono"
                   />
                   <p className="text-xs text-zinc-500">
-                    Numéro international standard du périodique (format 1234-5678). Utilisé par les recherches et l'enrichissement IA.
+                    {t('magazineDetail.issnHint')}
                   </p>
                 </div>
 
@@ -2626,7 +2615,7 @@ export default function MagazineDetail() {
                       {/* Jours exclus — pas d'édition ce jour-là. */}
                       <div className="grid gap-1.5">
                         <label className="text-sm font-medium text-zinc-300">
-                          Jours sans publication
+                          {t('magazineDetail.daily.excludedDays')}
                         </label>
                         <div className="flex gap-1 flex-wrap">
                           {[
@@ -2674,23 +2663,20 @@ export default function MagazineDetail() {
                           })}
                         </div>
                         <p className="text-xs text-zinc-500">
-                          Jours rouges = pas d'édition (ex. dimanche pour
-                          la plupart des quotidiens FR).
+                          {t('magazineDetail.daily.excludedDaysHint')}
                         </p>
                       </div>
 
                       {/* Groupes d'issues combinées — multi. */}
                       <div className="grid gap-1.5">
                         <label className="text-sm font-medium text-zinc-300">
-                          Groupes d'issues combinées
+                          {t('magazineDetail.daily.issueGroups')}
                         </label>
                         <p className="text-xs text-zinc-500">
-                          Regroupe plusieurs jours consécutifs en <strong>1
-                          seule issue</strong> émise sur le dernier jour du
-                          groupe. Ex. Le Monde : groupe (dim + lun) pour
-                          l'édition weekend combinée, groupe (sam) taggé
-                          « WEEK-END » pour l'édition papier séparée du
-                          samedi.
+                          <Trans
+                            i18nKey="magazineDetail.daily.issueGroupsHint"
+                            components={{ strong: <strong /> }}
+                          />
                         </p>
                         <IssueGroupsEditor
                           groups={editIssueGroups}
@@ -2705,7 +2691,7 @@ export default function MagazineDetail() {
                   {['weekly', 'biweekly'].includes(editFrequency) && (
                     <div className="grid gap-1.5 mt-2">
                       <label className="text-sm font-medium text-zinc-300">
-                        Jour de publication
+                        {t('magazineDetail.releaseWeekday')}
                       </label>
                       <div className="flex flex-wrap gap-1">
                         <button
@@ -2743,7 +2729,7 @@ export default function MagazineDetail() {
                         ))}
                       </div>
                       <p className="text-xs text-zinc-500">
-                        Auto = déduit du dernier numéro connu ou de la date de début de suivi. Sinon les prévisions s'alignent sur ce jour.
+                        {t('magazineDetail.releaseWeekdayHint')}
                       </p>
                     </div>
                   )}
@@ -2934,8 +2920,8 @@ export default function MagazineDetail() {
           </DialogHeader>
           <Tabs defaultValue="metadata" className="w-full">
             <TabsList className="w-full">
-              <TabsTrigger value="metadata" className="flex-1">Métadonnées</TabsTrigger>
-              <TabsTrigger value="technical" className="flex-1">Fiche technique</TabsTrigger>
+              <TabsTrigger value="metadata" className="flex-1">{t('magazineDetail.issueEdit.tabMetadata')}</TabsTrigger>
+              <TabsTrigger value="technical" className="flex-1">{t('magazineDetail.issueEdit.tabTechnical')}</TabsTrigger>
             </TabsList>
             <TabsContent value="metadata" className="pt-3">
           <div className="grid grid-cols-2 gap-3">
@@ -2966,20 +2952,20 @@ export default function MagazineDetail() {
               />
             </div>
             <div className="col-span-2">
-              <label className="text-xs text-zinc-400">Sous-titre</label>
+              <label className="text-xs text-zinc-400">{t('magazineDetail.issueEdit.subtitle')}</label>
               <Input
                 value={editIssueSubtitle}
                 onChange={(e) => setEditIssueSubtitle(e.target.value)}
-                placeholder="Accroche éditoriale sous le titre"
+                placeholder={t('magazineDetail.issueEdit.subtitlePlaceholder')}
                 className="bg-zinc-900 border-zinc-700 text-zinc-100"
               />
             </div>
             <div>
-              <label className="text-xs text-zinc-400">Prix</label>
+              <label className="text-xs text-zinc-400">{t('magazineDetail.columnPrice')}</label>
               <Input
                 value={editIssuePrice}
                 onChange={(e) => setEditIssuePrice(e.target.value)}
-                placeholder="3,50 €"
+                placeholder={t('magazineDetail.issueEdit.pricePlaceholder')}
                 className="bg-zinc-900 border-zinc-700 text-zinc-100"
               />
             </div>
@@ -3966,7 +3952,7 @@ function ManualGrabConfirmDialog({
       <DialogContent className="sm:max-w-lg bg-zinc-950 border-zinc-800">
         <DialogHeader>
           <DialogTitle className="text-zinc-100">
-            {t('issues.grab')} — associer à
+            {t('magazineDetail.manualGrab.title')}
           </DialogTitle>
         </DialogHeader>
         <div className="text-xs text-zinc-500 -mt-1 break-words">
@@ -3977,14 +3963,14 @@ function ManualGrabConfirmDialog({
           <ModeRow
             checked={mode === 'auto'}
             onSelect={() => setMode('auto')}
-            title="Auto (parse le nom + IA)"
-            hint="Comportement historique : le parser + l'IA d'import décident du numéro/date après le téléchargement."
+            title={t('magazineDetail.manualGrab.autoTitle')}
+            hint={t('magazineDetail.manualGrab.autoHint')}
           />
           <ModeRow
             checked={mode === 'existing'}
             onSelect={() => setMode('existing')}
-            title="Issue existante"
-            hint="Force le rattachement à une issue déjà connue (utile si le titre du torrent trompe le parser)."
+            title={t('magazineDetail.manualGrab.existingTitle')}
+            hint={t('magazineDetail.manualGrab.existingHint')}
           >
             <select
               value={issueId}
@@ -3993,7 +3979,7 @@ function ManualGrabConfirmDialog({
               disabled={mode !== 'existing'}
               className="w-full mt-2 rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-sm text-zinc-100 disabled:opacity-40"
             >
-              <option value="">— choisir —</option>
+              <option value="">{t('magazineDetail.manualGrab.choose')}</option>
               {sortedIssues.map((iss) => (
                 <option key={iss.id} value={iss.id}>{issueLabel(iss)}</option>
               ))}
@@ -4002,8 +3988,8 @@ function ManualGrabConfirmDialog({
           <ModeRow
             checked={mode === 'date'}
             onSelect={() => setMode('date')}
-            title="Nouvelle par date"
-            hint="Crée (ou retrouve) une issue à cette date exacte — bypass total du parser."
+            title={t('magazineDetail.manualGrab.dateTitle')}
+            hint={t('magazineDetail.manualGrab.dateHint')}
           >
             <Input
               type="date"
@@ -4109,6 +4095,7 @@ function OtherTabsHint({
   counts: Record<string, number | null>
   onSwitch: (tab: string) => void
 }) {
+  const { t } = useTranslation()
   const others = (['indexers', 'annasarchive', 'internetarchive'] as const)
     .filter((k) => k !== activeTab)
     .map((k) => ({ key: k as string, n: counts[k] }))
@@ -4116,7 +4103,7 @@ function OtherTabsHint({
   if (others.length === 0) return null
   return (
     <div className="text-xs text-zinc-400">
-      Résultats disponibles sur :{' '}
+      {t('magazineDetail.resultsAvailableOn')}{' '}
       {others.map((o, i) => (
         <span key={o.key}>
           {i > 0 && ' · '}

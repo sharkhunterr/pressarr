@@ -144,7 +144,7 @@ async def test_a_mirror_that_needs_a_captcha_hands_over_to_the_next(grabbed, jd,
     assert "text=https://fileroy.com/1" in crawljob.read_text()
     activity = await download_activity(grabbed)
     assert activity.status == "running"
-    assert "essai de fileroy.com" in activity.status_message
+    assert "trying fileroy.com" in activity.status_message
 
 
 @pytest.mark.asyncio
@@ -179,7 +179,7 @@ async def test_a_mirror_stuck_without_a_byte_hands_over_to_the_next(grabbed, jd)
 
     release = await release_row(grabbed)
     assert json.loads(release.tried_hosters) == ["nitroflare.com", "fileroy.com"]
-    assert "rien reçu en 10 min" in (await download_activity(grabbed)).status_message
+    assert "nothing received in 10 min" in (await download_activity(grabbed)).status_message
 
 
 @pytest.mark.asyncio
@@ -193,7 +193,7 @@ async def test_an_offline_last_mirror_fails_the_release(grabbed, jd):
 
     release = await release_row(grabbed)
     assert release.status == "failed"
-    assert release.status_message == "fileroy.com : fichier hors ligne — aucun autre miroir"
+    assert release.status_message == "fileroy.com: file offline — no other mirror"
     assert (await download_activity(grabbed)).status == "failed"
 
 
@@ -232,7 +232,7 @@ async def test_a_link_jdownloader_drops_hands_over_to_the_next(grabbed, jd):
 
     release = await release_row(grabbed)
     assert json.loads(release.tried_hosters) == ["nitroflare.com", "fileroy.com"]
-    assert "non pris en charge" in (await download_activity(grabbed)).status_message
+    assert "link not supported" in (await download_activity(grabbed)).status_message
 
 
 @pytest.mark.asyncio
@@ -243,7 +243,7 @@ async def test_a_link_removed_from_jdownloader_fails_the_release(grabbed, jd):
     await follow(jd)
 
     release = await release_row(grabbed)
-    assert (release.status, release.status_message) == ("failed", "JDownloader n'a plus ce lien")
+    assert (release.status, release.status_message) == ("failed", "JDownloader no longer has this link")
 
 
 @pytest.mark.asyncio

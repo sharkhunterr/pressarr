@@ -67,7 +67,7 @@ export function MagazineCard({ magazine }: MagazineCardProps) {
           <div className="flex flex-col items-end gap-1">
             {magazine.isPlaceholder && (
               <Badge className="bg-amber-500/90 text-amber-950 text-[10px] px-1.5 py-0.5 border border-amber-300/60">
-                À compléter
+                {t('library.needsCompletion')}
               </Badge>
             )}
             {/* Monitored badge (right) */}

@@ -165,7 +165,7 @@ class AIRankerService:
         # --- Cache ---------------------------------------------
         cached = await self._lookup_cache(pattern_id, chash)
         if cached is not None:
-            cb("cache", "hit — pas de nouvel appel IA")
+            cb("cache", "hit — no new AI call")
             return RankerResult(
                 final_pick_index=cached["ai_picked_index"],
                 scorer_top_index=cached["scorer_top_index"],
@@ -191,7 +191,7 @@ class AIRankerService:
         # --- Guard : Ollama available + model present ----------
         available = await self._ollama.list_models()
         if not available or cfg.ai_text_model not in available:
-            cb("skip", "Ollama ou modèle absent — fallback scorer natif")
+            cb("skip", "Ollama or model missing — falling back to the native scorer")
             elapsed = int((time.monotonic() - t0) * 1000)
             await self._finalize_run(
                 run_id=run_id,
@@ -256,7 +256,7 @@ class AIRankerService:
 
         # --- All batches rejected ------------------------------
         if not round1_winners:
-            cb("done", "Tous les batches ont rejeté — pas de pick IA")
+            cb("done", "All batches rejected — no AI pick")
             elapsed = int((time.monotonic() - t0) * 1000)
             applied = cfg.ai_ranker_mode
             await self._finalize_run(
@@ -626,7 +626,7 @@ class AIRankerService:
                     magazine_id=row.magazine_id,
                     issue_id=issue_id,
                     details=(
-                        f"IA ranker · {status} · "
+                        f"AI ranker · {status} · "
                         f"ai_pick={ai_picked_index} conf={confidence} · "
                         f"{len(batches)} batch(es) · {elapsed_ms}ms"
                     ),

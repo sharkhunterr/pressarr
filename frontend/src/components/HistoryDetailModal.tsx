@@ -522,6 +522,7 @@ const STEP_KIND_COLOR: Record<string, string> = {
  *  déplié progressivement. Chaque bloc est optionnel selon ce que
  *  la step porte. */
 function AIStepCard({ step: s }: { step: AIStep }) {
+  const { t } = useTranslation()
   const [expanded, setExpanded] = useState(false)
   const color = STEP_KIND_COLOR[s.step] ?? 'bg-zinc-800 text-zinc-300 border-zinc-700'
 
@@ -566,17 +567,17 @@ function AIStepCard({ step: s }: { step: AIStep }) {
         {s.leak_dropped && (
           <span
             className="text-[10px] px-1.5 py-0.5 rounded bg-red-900/40 text-red-300"
-            title="Sortie rejetée : ressemblait à un titre de magazine différent (hallucination probable)"
+            title={t('aiDetail.outputRejectedOtherTitle')}
           >
-            rejetée · leak
+            {t('aiDetail.badgeRejectedLeak')}
           </span>
         )}
         {s.garbage_dropped && (
           <span
             className="text-[10px] px-1.5 py-0.5 rounded bg-red-900/40 text-red-300"
-            title={`Sortie rejetée : ${s.garbage_dropped}. Non utilisée par l'arbiter.`}
+            title={t('aiDetail.outputRejectedReason', { reason: s.garbage_dropped })}
           >
-            rejetée · {s.garbage_dropped}
+            {t('aiDetail.badgeRejected', { reason: s.garbage_dropped })}
           </span>
         )}
         <span className="ml-auto text-xs text-zinc-500">
@@ -586,7 +587,7 @@ function AIStepCard({ step: s }: { step: AIStep }) {
 
       {s.error && (
         <div className="text-xs text-rose-300 mb-2 break-words">
-          <span className="text-zinc-500">Erreur : </span>
+          <span className="text-zinc-500">{t('aiDetail.errorLabel')} </span>
           {s.error}
         </div>
       )}
@@ -595,7 +596,7 @@ function AIStepCard({ step: s }: { step: AIStep }) {
       {outputPreview !== null && (
         <div>
           <div className="text-[10px] uppercase tracking-wide text-zinc-500 mb-1">
-            Sortie
+            {t('aiDetail.output')}
           </div>
           <pre className="text-xs bg-zinc-950 border border-zinc-800 rounded p-2 overflow-x-auto text-zinc-300 whitespace-pre-wrap break-words">
             {outputPreview}
@@ -611,14 +612,14 @@ function AIStepCard({ step: s }: { step: AIStep }) {
             onClick={() => setExpanded((v) => !v)}
             className="text-[10px] text-zinc-500 hover:text-zinc-300 uppercase tracking-wide"
           >
-            {expanded ? '▾' : '▸'} Détails technique (entrées + paramètres)
+            {expanded ? '▾' : '▸'} {t('aiDetail.technicalDetails')}
           </button>
           {expanded && (
             <div className="mt-2 grid gap-2 md:grid-cols-2">
               {hasInput && (
                 <div>
                   <div className="text-[10px] uppercase text-zinc-500 mb-1">
-                    Entrées
+                    {t('aiDetail.inputs')}
                   </div>
                   <pre className="text-[10px] bg-zinc-950 border border-zinc-800 rounded p-2 overflow-x-auto text-zinc-400 whitespace-pre-wrap break-words">
                     {JSON.stringify(s.input, null, 2)}
@@ -628,7 +629,7 @@ function AIStepCard({ step: s }: { step: AIStep }) {
               {hasParams && (
                 <div>
                   <div className="text-[10px] uppercase text-zinc-500 mb-1">
-                    Paramètres
+                    {t('aiDetail.params')}
                   </div>
                   <pre className="text-[10px] bg-zinc-950 border border-zinc-800 rounded p-2 overflow-x-auto text-zinc-400 whitespace-pre-wrap break-words">
                     {JSON.stringify(s.params, null, 2)}
@@ -690,6 +691,7 @@ function KV({
 }
 
 export function AIEnrichmentDetail({ data }: { data: Record<string, unknown> }) {
+  const { t } = useTranslation()
   const steps = (data.steps as AIStep[] | undefined) ?? []
   const final = (data.final as Record<string, unknown> | undefined) ?? {}
   const runId = data.run_id as number | undefined
@@ -719,18 +721,18 @@ export function AIEnrichmentDetail({ data }: { data: Record<string, unknown> }) 
             </span>
           )}
         </div>
-        <KV label="Durée totale">{fmtMs(totalMs)}</KV>
-        {err && <KV label="Erreur"><span className="text-rose-300">{err}</span></KV>}
+        <KV label={t('aiDetail.totalDuration')}>{fmtMs(totalMs)}</KV>
+        {err && <KV label={t('historyDetail.error')}><span className="text-rose-300">{err}</span></KV>}
       </div>
 
       {/* Champs finaux extraits */}
       <div>
         <div className="text-xs uppercase tracking-wide text-zinc-500 mb-2">
-          Champs extraits (résultat arbitre)
+          {t('aiDetail.extractedFields')}
         </div>
         {Object.keys(final).length === 0 ? (
           <div className="text-sm text-zinc-500 italic">
-            Aucun champ extrait.
+            {t('aiDetail.noField')}
           </div>
         ) : (
           <div className="rounded border border-zinc-800 divide-y divide-zinc-800">
@@ -821,10 +823,10 @@ export function AIEnrichmentDetail({ data }: { data: Record<string, unknown> }) 
             {zoneOrder.length > 0 && (
               <div>
                 <div className="text-xs uppercase tracking-wide text-zinc-500 mb-2">
-                  Zones OCR ({zoneOrder.length})
+                  {t('aiDetail.ocrZones', { count: zoneOrder.length })}
                   {!hasAnyZone && (
                     <span className="ml-2 normal-case tracking-normal text-amber-500">
-                      · run pré-refactor, groupage best-effort
+                      {t('aiDetail.legacyGrouping')}
                     </span>
                   )}
                 </div>
@@ -845,7 +847,7 @@ export function AIEnrichmentDetail({ data }: { data: Record<string, unknown> }) 
             {otherSteps.length > 0 && (
               <div>
                 <div className="text-xs uppercase tracking-wide text-zinc-500 mb-2">
-                  Autres étapes ({otherSteps.length})
+                  {t('aiDetail.otherSteps', { count: otherSteps.length })}
                 </div>
                 <div className="space-y-2">
                   {otherSteps.map((s, i) => (
@@ -872,6 +874,7 @@ function ZoneCard({
   steps: AIStep[]
   fallbackLabel?: string
 }) {
+  const { t } = useTranslation()
   const first = steps[0]
   // Un `tag` absent sur toutes les steps = vieux run (pré-refactor).
   // Ne pas afficher un badge « all » trompeur — l'user pensait avoir
@@ -909,9 +912,9 @@ function ZoneCard({
           }
           title={
             customTag
-              ? `Consigne libre : ${customTag}`
+              ? t('aiDetail.customInstruction', { text: customTag })
               : !explicitTag
-                ? 'Tag inconnu (run pré-refactor). Refais un Refresh IA pour voir price/date/title/…'
+                ? t('aiDetail.unknownTag')
                 : undefined
           }
         >
@@ -930,23 +933,21 @@ function ZoneCard({
           href={cropUrl}
           target="_blank"
           rel="noopener noreferrer"
-          title="Ouvrir l'image en pleine taille"
+          title={t('aiDetail.openFullImage')}
           className="block mb-3 rounded border border-zinc-800 bg-black/40 overflow-hidden"
         >
           <img
             src={cropUrl}
-            alt={`Crop zone ${label}`}
+            alt={t('aiDetail.cropAlt', { label })}
             className="w-full max-h-64 object-contain"
             loading="lazy"
           />
         </a>
       ) : (
         <div className="mb-3 text-xs text-zinc-500 italic border border-zinc-800 rounded p-3 text-center">
-          Image indisponible pour ce run.<br />
+          {t('aiDetail.imageUnavailable')}<br />
           <span className="text-zinc-600">
-            Active « Sauvegarder les images crop » dans Settings › IA,
-            puis refais un Refresh IA pour voir l'image sur les
-            prochains runs.
+            {t('aiDetail.imageUnavailableHint')}
           </span>
         </div>
       )}
@@ -997,10 +998,11 @@ function ZoneCard({
 }
 
 function ZoneStepOutput({ step: s }: { step: AIStep }) {
+  const { t } = useTranslation()
   const droppedReason = s.garbage_dropped
-    ? `Rejetée : ${s.garbage_dropped}`
+    ? t('aiDetail.rejectedReason', { reason: s.garbage_dropped })
     : s.leak_dropped
-      ? 'Rejetée : ressemble à un titre différent (hallucination probable)'
+      ? t('aiDetail.rejectedOtherTitle')
       : null
   const skipped =
     s.step === 'vision' &&
@@ -1009,19 +1011,20 @@ function ZoneStepOutput({ step: s }: { step: AIStep }) {
     <div className="space-y-1">
       {Boolean(skipped) && (
         <div className="text-[11px] text-zinc-400 italic">
-          Vision skippée : Python OCR déjà suffisant (
-          {String((s.params as Record<string, unknown>).pyocr_len)} chars ≥{' '}
-          {String((s.params as Record<string, unknown>).threshold)})
+          {t('aiDetail.visionSkipped', {
+            length: String((s.params as Record<string, unknown>).pyocr_len),
+            threshold: String((s.params as Record<string, unknown>).threshold),
+          })}
         </div>
       )}
       {droppedReason && (
         <div className="text-[11px] text-red-300">
-          {droppedReason} — non utilisée par l'arbiter.
+          {t('aiDetail.notUsedByArbiter', { reason: droppedReason })}
         </div>
       )}
       {s.error && (
         <div className="text-[11px] text-rose-300 break-words">
-          Erreur : {s.error}
+          {t('aiDetail.errorLabel')} {s.error}
         </div>
       )}
       {s.output != null &&
@@ -1035,7 +1038,7 @@ function ZoneStepOutput({ step: s }: { step: AIStep }) {
                 : JSON.stringify(out, null, 2)
           return (
             <pre className="whitespace-pre-wrap break-words text-xs text-zinc-100 font-mono">
-              {text || <span className="text-zinc-600 italic">(vide)</span>}
+              {text || <span className="text-zinc-600 italic">{t('aiDetail.empty')}</span>}
             </pre>
           )
         })()}
@@ -1057,6 +1060,7 @@ interface AIBatch {
 }
 
 function AIRankerDetail({ data }: { data: Record<string, unknown> }) {
+  const { t } = useTranslation()
   const status = (data.status as string) ?? 'success'
   const mode = data.applied_mode as string | undefined
   const model = data.model_used as string | undefined
@@ -1074,7 +1078,7 @@ function AIRankerDetail({ data }: { data: Record<string, unknown> }) {
       {(targetMag || targetIssue) && (
         <div className="rounded border border-purple-500/30 bg-purple-500/5 p-3">
           <div className="text-[10px] uppercase tracking-wide text-purple-300 mb-1">
-            Cible du ranker
+            {t('aiDetail.rankerTarget')}
           </div>
           <div className="text-sm text-zinc-100">
             {targetMag ?? '—'}
@@ -1088,7 +1092,7 @@ function AIRankerDetail({ data }: { data: Record<string, unknown> }) {
       )}
       <div className="rounded border border-zinc-800 bg-zinc-900/40 p-3 space-y-1">
         <div className="flex items-center gap-2 mb-2">
-          <span className="text-sm text-zinc-300 font-medium">Run ranker</span>
+          <span className="text-sm text-zinc-300 font-medium">{t('aiDetail.rankerRun')}</span>
           <StatusPill status={status} />
           {mode && (
             <span className="text-xs text-zinc-500 px-2 py-0.5 rounded bg-zinc-800">
@@ -1099,21 +1103,21 @@ function AIRankerDetail({ data }: { data: Record<string, unknown> }) {
             <span className="text-xs text-zinc-400 font-mono">{model}</span>
           )}
         </div>
-        <KV label="Durée totale">{fmtMs(totalMs)}</KV>
-        <KV label="Pick scorer">
-          {scorerTop == null ? 'aucun' : `index ${scorerTop}`}
+        <KV label={t('aiDetail.totalDuration')}>{fmtMs(totalMs)}</KV>
+        <KV label={t('aiDetail.scorerPick')}>
+          {scorerTop == null ? t('aiDetail.none') : `index ${scorerTop}`}
         </KV>
-        <KV label="Pick IA">
+        <KV label={t('aiDetail.aiPick')}>
           {aiPick == null ? (
-            <span className="text-rose-300">refusé</span>
+            <span className="text-rose-300">{t('aiDetail.refused')}</span>
           ) : (
             `index ${aiPick}`
           )}
         </KV>
-        <KV label="Confiance">
+        <KV label={t('aiDetail.confidence')}>
           {confidence == null ? '?' : `${(confidence * 100).toFixed(0)} %`}
         </KV>
-        {reason && <KV label="Raison">{reason}</KV>}
+        {reason && <KV label={t('aiDetail.reason')}>{reason}</KV>}
       </div>
 
       <div>
@@ -1141,7 +1145,7 @@ function AIRankerDetail({ data }: { data: Record<string, unknown> }) {
               </div>
               {b.candidates && b.candidates.length > 0 && (
                 <div className="text-xs text-zinc-400 mb-2">
-                  Candidats :
+                  {t('aiDetail.candidates')}
                   <ul className="list-decimal ml-6 mt-1 space-y-0.5">
                     {b.candidates.map((c, idx) => (
                       <li key={idx} className="text-zinc-300">
@@ -1157,7 +1161,7 @@ function AIRankerDetail({ data }: { data: Record<string, unknown> }) {
                 </div>
               )}
               {b.error && (
-                <div className="text-xs text-rose-300">Erreur : {b.error}</div>
+                <div className="text-xs text-rose-300">{t('aiDetail.errorLabel')} {b.error}</div>
               )}
               {b.output && (
                 <pre className="text-xs bg-zinc-950 border border-zinc-800 rounded p-2 overflow-x-auto text-zinc-300">

@@ -217,8 +217,8 @@ async def search_free(
     try:
         activity_id = await _asvc.create(
             kind="search",
-            title=f"Recherche · {query}"[:200],
-            subtitle="Free-text sur indexeurs Prowlarr",
+            title=f"Search · {query}"[:200],
+            subtitle="Free-text on Prowlarr indexers",
             magazine_id=magazine_id,
             payload={"query": query, "type": "free"},
         )
@@ -304,7 +304,7 @@ async def search_free(
         try:
             await _asvc.mark_done(
                 activity_id,
-                hint=f"{len(all_results)} résultats · {len(indexer_names)} indexeur(s)",
+                hint=f"{len(all_results)} results · {len(indexer_names)} indexer(s)",
             )
         except Exception:
             pass

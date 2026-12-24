@@ -45,11 +45,11 @@ class StepDescriptor:
 _STEPS: list[StepDescriptor] = [
     StepDescriptor(
         name="text",
-        label="Analyse IA du nom torrent",
+        label="AI torrent name analysis",
         description=(
-            "Extrait titre, N°, année, mois, jour depuis le nom de "
-            "fichier avec le modèle texte (mistral:7b par défaut). "
-            "Source de vérité primaire — jamais écrasée."
+            "Extracts title, issue number, year, month and day from the "
+            "filename with the text model (mistral:7b by default). Primary "
+            "source of truth — never overwritten."
         ),
         kind="llm",
         inputs=["torrent_name"],
@@ -57,17 +57,17 @@ _STEPS: list[StepDescriptor] = [
     ),
     StepDescriptor(
         name="switch_vision",
-        label="Chargement modèle vision",
-        description="Décharge le modèle texte, charge le modèle vision.",
+        label="Loading vision model",
+        description="Unloads the text model and loads the vision model.",
         kind="system",
     ),
     StepDescriptor(
         name="python_ocr",
-        label="OCR algorithmique",
+        label="Algorithmic OCR",
         description=(
-            "Deterministic OCR sur chaque zone (Tesseract/EasyOCR/"
-            "RapidOCR). Ne peut pas halluciner — corrobore ou "
-            "contredit le vision LLM."
+            "Deterministic OCR on each zone (Tesseract/EasyOCR/RapidOCR). "
+            "Cannot hallucinate — corroborates or contradicts the vision "
+            "LLM."
         ),
         kind="ocr",
         inputs=["png_bytes"],
@@ -77,10 +77,10 @@ _STEPS: list[StepDescriptor] = [
     ),
     StepDescriptor(
         name="vision",
-        label="OCR IA vision",
+        label="AI vision OCR",
         description=(
-            "OCR par IA vision sur chaque zone avec prompt adapté au "
-            "tag (number/date/title/…). Un appel par zone."
+            "AI vision OCR on each zone with a prompt suited to its tag "
+            "(number/date/title/…). One call per zone."
         ),
         kind="llm",
         inputs=["png_bytes", "tag", "custom_tag", "vision_prompt"],
@@ -90,17 +90,17 @@ _STEPS: list[StepDescriptor] = [
     ),
     StepDescriptor(
         name="switch_text",
-        label="Rechargement modèle arbitre",
-        description="Décharge le vision, recharge le modèle arbitre.",
+        label="Reloading arbiter model",
+        description="Unloads the vision model and reloads the arbiter model.",
         kind="system",
     ),
     StepDescriptor(
         name="arbiter",
-        label="Arbitrage IA (gros modèle)",
+        label="AI arbitration (large model)",
         description=(
-            "Voit torrent + vision × N zones + python_ocr × N zones + "
-            "candidats regex. Choisit la valeur la plus réaliste par "
-            "champ. Modèle configurable (qwen3:8b recommandé)."
+            "Sees the torrent result + vision × N zones + python_ocr × N "
+            "zones + regex candidates. Picks the most plausible value per "
+            "field. Configurable model (qwen3:8b recommended)."
         ),
         kind="llm",
         inputs=["torrent", "vision_outputs", "pyocr_outputs", "python_candidates"],
@@ -108,11 +108,11 @@ _STEPS: list[StepDescriptor] = [
     ),
     StepDescriptor(
         name="arbiter_postvalidate",
-        label="Post-validation deterministic",
+        label="Deterministic post-validation",
         description=(
-            "Garantit que le torrent reste primaire (jamais écrasé) et "
-            "restaure les valeurs Python que le LLM a « oubliées ». "
-            "Détecte les hallucinations issue_number."
+            "Keeps the torrent result primary (never overwritten) and "
+            'restores Python values the LLM "forgot". Detects issue_number '
+            "hallucinations."
         ),
         kind="deterministic",
         inputs=["llm_out", "torrent", "python_candidates"],

@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
 
 import { bulkRemove, removeFromQueue, triggerImport, type QueueEntry } from '@/api/queue'
@@ -94,6 +95,7 @@ function qbitToRow(
   onRemove: () => void,
   onCancel: () => void,
   onImport: () => void,
+  t: TFunction,
 ): UnifiedRow {
   const isImport = entry.protocol === 'import'
   // Progress semantics differ :
@@ -113,7 +115,7 @@ function qbitToRow(
     key: `qbit-${entry.id}`,
     source: isImport ? 'qbit-import' : 'qbit',
     sourceLabel: isImport
-      ? 'Import IA'
+      ? t('queue.sourceAiImport')
       : (entry.downloadClient || 'qBittorrent'),
     title: entry.magazineTitle || entry.title,
     subtitle: entry.magazineTitle ? entry.title : undefined,
@@ -279,6 +281,7 @@ const STATUS_STYLE: Record<string, string> = {
 }
 
 function UnifiedRow({ row }: { row: UnifiedRow }) {
+  const { t, i18n } = useTranslation()
   const statusKey = row.status.toLowerCase()
   const imp = row.importPayload
   const isRunningImport = !!imp && imp.status !== 'completed' && imp.status !== 'failed'
@@ -358,13 +361,13 @@ function UnifiedRow({ row }: { row: UnifiedRow }) {
 
           {imp && (
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-zinc-500">
-              <span title={imp.addedIso ? new Date(imp.addedIso).toLocaleString('fr-FR') : ''}>
+              <span title={imp.addedIso ? new Date(imp.addedIso).toLocaleString(i18n.language) : ''}>
                 ⏱ {formatDuration(elapsedMs)}
               </span>
               <span className="text-zinc-700">·</span>
-              <span>ETA : {etaMs ? `~${formatDuration(etaMs)}` : '-'}</span>
+              <span>{t('queue.etaValue', { value: etaMs ? `~${formatDuration(etaMs)}` : '-' })}</span>
               <span className="text-zinc-700">·</span>
-              <span>{stepsDone}/{EXPECTED_TOTAL_STEPS} étapes</span>
+              <span>{t('queue.stepsProgress', { done: stepsDone, total: EXPECTED_TOTAL_STEPS })}</span>
               {imp.issueId && (
                 <>
                   <span className="text-zinc-700">·</span>
@@ -470,7 +473,7 @@ export default function Queue() {
   const qbitImport = useMutation({
     mutationFn: (id: number) => triggerImport(id),
     onSuccess: () => {
-      toast.success(t('queue.imported'))
+      toast.success(t('queue.importSuccess'))
       invalidateQbit()
     },
     onError: (e) => toast.error((e as Error).message),
@@ -525,6 +528,7 @@ export default function Queue() {
         () => qbitRemove.mutate(e.id),
         () => qbitCancel.mutate(e.id),
         () => qbitImport.mutate(e.id),
+        t,
       ),
     )
   }

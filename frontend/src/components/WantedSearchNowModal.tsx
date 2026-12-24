@@ -8,6 +8,7 @@
  * les queries magazine/issues/queue pour rafraîchir la vue.
  */
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { Loader2, RotateCw, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
@@ -30,6 +31,7 @@ interface Props {
 }
 
 export function WantedSearchNowModal({ issueId, magazineId, onClose }: Props) {
+  const { t } = useTranslation()
   const qc = useQueryClient()
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<WantedSearchResultDTO | null>(null)
@@ -39,16 +41,13 @@ export function WantedSearchNowModal({ issueId, magazineId, onClose }: Props) {
     setLoading(true)
     setError(null)
     setResult(null)
-    toast.loading(
-      'Recherche en cours — Prowlarr + IA + rules · peut prendre 30-90s…',
-      { id: `wanted-search-${id}` },
-    )
+    toast.loading(t('wantedSearch.searching'), { id: `wanted-search-${id}` })
     try {
       const res = await wantedSearchNow(id)
       setResult(res)
       const winnerLabel = res.winner_title
         ? `winner ${res.winner_confidence?.toFixed(0) ?? '?'}% · ${res.winner_title.slice(0, 60)}`
-        : 'aucun candidat'
+        : t('wantedSearch.noCandidate')
       const grabMsg = res.auto_grab_success
         ? ' · auto-grab ✓'
         : res.auto_grab_attempted
@@ -64,7 +63,7 @@ export function WantedSearchNowModal({ issueId, magazineId, onClose }: Props) {
     } catch (e) {
       const msg = (e as Error).message
       setError(msg)
-      toast.error(`Échec : ${msg}`, { id: `wanted-search-${id}` })
+      toast.error(t('wantedSearch.failedWith', { message: msg }), { id: `wanted-search-${id}` })
     } finally {
       setLoading(false)
     }
@@ -89,7 +88,7 @@ export function WantedSearchNowModal({ issueId, magazineId, onClose }: Props) {
         <DialogHeader>
           <DialogTitle className="text-zinc-100 flex items-center gap-2">
             <Sparkles className="size-5 text-purple-400" />
-            <span>Recherche wanted</span>
+            <span>{t('wantedSearch.title')}</span>
             {result?.issue_label && (
               <span className="text-sm text-zinc-500 font-normal">
                 · {result.magazine_title} {result.issue_label}
@@ -102,13 +101,13 @@ export function WantedSearchNowModal({ issueId, magazineId, onClose }: Props) {
           {loading && (
             <div className="flex items-center justify-center py-12 text-zinc-400 text-sm gap-2">
               <Loader2 className="size-4 animate-spin" />
-              Pipeline en cours (Prowlarr → parse → rules → IA batch → arbitre)…
+              {t('wantedSearch.pipelineRunning')}
             </div>
           )}
 
           {error && !loading && (
             <div className="rounded border border-red-500/30 bg-red-500/5 p-3 text-sm text-red-300">
-              <div className="font-medium mb-1">Échec de la recherche</div>
+              <div className="font-medium mb-1">{t('wantedSearch.searchFailed')}</div>
               <div className="text-xs font-mono opacity-80">{error}</div>
             </div>
           )}
@@ -129,10 +128,10 @@ export function WantedSearchNowModal({ issueId, magazineId, onClose }: Props) {
             ) : (
               <RotateCw className="size-3.5" />
             )}
-            Relancer
+            {t('wantedSearch.rerun')}
           </Button>
           <Button variant="outline" onClick={onClose}>
-            Fermer
+            {t('common.close')}
           </Button>
         </DialogFooter>
       </DialogContent>

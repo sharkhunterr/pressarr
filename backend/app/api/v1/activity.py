@@ -148,7 +148,7 @@ async def delete_activity(activity_id: int):
     if row.status in ("queued", "running"):
         raise HTTPException(
             409,
-            "Activité en cours — annulez-la d'abord (POST /cancel)",
+            "Activity is still in progress — cancel it first (POST /cancel)",
         )
     from sqlalchemy import delete
     from app.models.activity import Activity as _Activity

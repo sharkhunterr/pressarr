@@ -166,8 +166,8 @@ async def run_auto_grab(db: AsyncSession, config) -> dict[str, int]:
     try:
         activity_id = await activity_service.create(
             kind="scan",
-            title=f"Auto-grab · {len(magazines)} magazines monitorés",
-            subtitle="Recherche indexeurs + dispatch JDownloader",
+            title=f"Auto-grab · {len(magazines)} monitored magazines",
+            subtitle="Indexer search + JDownloader dispatch",
             payload={"magazine_count": len(magazines)},
         )
     except Exception as exc:  # noqa: BLE001
@@ -187,7 +187,7 @@ async def run_auto_grab(db: AsyncSession, config) -> dict[str, int]:
                             "label": f"Scan {mag.title}",
                             "hint": (
                                 f"{grabbed} grab(s)" if grabbed
-                                else "aucun release grabbable"
+                                else "no grabbable release"
                             ),
                             "magazine_id": mag.id,
                         },
@@ -210,8 +210,8 @@ async def run_auto_grab(db: AsyncSession, config) -> dict[str, int]:
                         activity_id,
                         {
                             "step": "scan_error",
-                            "label": f"Erreur sur {mag.title}",
-                            "hint": "voir logs",
+                            "label": f"Error on {mag.title}",
+                            "hint": "see logs",
                             "magazine_id": mag.id,
                         },
                     )
@@ -229,9 +229,9 @@ async def run_auto_grab(db: AsyncSession, config) -> dict[str, int]:
             await activity_service.mark_done(
                 activity_id,
                 hint=(
-                    f"{stats['scanned']} scannés · "
+                    f"{stats['scanned']} scanned · "
                     f"{stats['grabbed']} grabs · "
-                    f"{stats['skipped']} erreurs"
+                    f"{stats['skipped']} errors"
                 ),
             )
         except Exception:  # noqa: BLE001

@@ -150,7 +150,7 @@ def extract_archive(archive_path: Path, dest_dir: Path) -> tuple[bool, str | Non
     """
     kind = _detect_archive(archive_path)
     if kind is None:
-        return False, f"Format non reconnu : {archive_path.name}"
+        return False, f"Unrecognised format: {archive_path.name}"
 
     dest_dir.mkdir(parents=True, exist_ok=True)
     try:
@@ -166,14 +166,14 @@ def extract_archive(archive_path: Path, dest_dir: Path) -> tuple[bool, str | Non
             try:
                 import py7zr
             except ImportError:
-                return False, "py7zr non installé — impossible d'extraire .7z"
+                return False, "py7zr is not installed — cannot extract .7z"
             with py7zr.SevenZipFile(archive_path) as z:
                 z.extractall(dest_dir)
         elif kind == "rar":
             try:
                 import rarfile
             except ImportError:
-                return False, "rarfile non installé — impossible d'extraire .rar"
+                return False, "rarfile is not installed — cannot extract .rar"
             with rarfile.RarFile(archive_path) as r:
                 r.extractall(dest_dir)
         return True, None
@@ -283,13 +283,13 @@ async def _analyze_file_deep(
         try:
             import asyncio as _aio
             _label_map = {
-                "text":    "IA texte (nom torrent)",
-                "vision":  "IA vision (couverture)",
-                "arbiter": "Arbitre",
-                "switch":  "Switch modèle",
-                "cache":   "Cache IA",
+                "text":    "AI text (torrent name)",
+                "vision":  "AI vision (cover)",
+                "arbiter": "Arbiter",
+                "switch":  "Model switch",
+                "cache":   "AI cache",
                 "skip":    "Skip",
-                "done":    "Fin",
+                "done":    "End",
             }
             step = {
                 "step": stage,
@@ -533,7 +533,7 @@ async def process_pack_download(
     try:
         await activity_service.push_step(
             activity_id,
-            {"step": "extract", "label": "Extraction", "hint": "Décompression des archives"},
+            {"step": "extract", "label": "Extraction", "hint": "Unpacking archives"},
         )
         extract_results = extract_all_archives(save_path)
         extract_errors = [(p.name, e) for p, e in extract_results if e]
@@ -546,11 +546,11 @@ async def process_pack_download(
         # ── 2. Collection des fichiers ───────────────────────────
         await activity_service.push_step(
             activity_id,
-            {"step": "collect", "label": "Listing", "hint": "Recensement des fichiers importables"},
+            {"step": "collect", "label": "Listing", "hint": "Listing importable files"},
         )
         files = collect_all_files(save_path)
         if not files:
-            await activity_service.mark_done(activity_id, hint="Aucun fichier importable")
+            await activity_service.mark_done(activity_id, hint="No importable file")
             return {
                 "extracted": len(extract_results),
                 "files": 0,
@@ -617,7 +617,7 @@ async def process_pack_download(
                 activity_id,
                 {
                     "step": "analyze",
-                    "label": f"Analyse {idx}/{len(rows)}",
+                    "label": f"Analysis {idx}/{len(rows)}",
                     "hint": row.filename,
                 },
             )
@@ -648,7 +648,7 @@ async def process_pack_download(
                 async with session_factory() as sess:
                     r = await sess.get(PackDispatchFile, row_id)
                     if r is None:
-                        raise RuntimeError("dispatch row disparue en cours d'analyse")
+                        raise RuntimeError("dispatch row disappeared during analysis")
                     r.extracted_metadata = _safe_json_dumps(extracted)
                     r.ai_run_id = extracted.get("run_id")
                     mag, score, source = await _match_to_magazine(
@@ -670,7 +670,7 @@ async def process_pack_download(
                 async with session_factory() as sess:
                     r = await sess.get(PackDispatchFile, row_id)
                     if r is None:
-                        raise RuntimeError("dispatch row disparue en résolution")
+                        raise RuntimeError("dispatch row disappeared during resolution")
                     if pack.preview_before_import:
                         r.status = "pending_user"
                         stats["pending_user"] += 1
@@ -744,9 +744,9 @@ async def process_pack_download(
         except Exception:
             pass
         summary = (
-            f"{stats['analyzed']} analysés · "
-            f"{stats['auto_imported']} importés · "
-            f"{stats['pending_user']} en attente"
+            f"{stats['analyzed']} analysed · "
+            f"{stats['auto_imported']} imported · "
+            f"{stats['pending_user']} pending"
         )
         await activity_service.mark_done(activity_id, hint=summary)
         return stats
@@ -832,7 +832,7 @@ async def resolve_dispatch_file(
     file_path = Path(row.path)
     if not file_path.exists():
         row.status = "error"
-        row.error_message = f"Fichier introuvable sur disque : {file_path}"
+        row.error_message = f"File not found on disk: {file_path}"
         await db.commit()
         raise FileNotFoundError(str(file_path))
 
@@ -984,7 +984,7 @@ async def reanalyze_dispatch_file(
     file_path = Path(row.path)
     if not file_path.exists():
         row.status = "error"
-        row.error_message = f"Fichier introuvable sur disque : {file_path}"
+        row.error_message = f"File not found on disk: {file_path}"
         await db.commit()
         return row
 
@@ -995,15 +995,15 @@ async def reanalyze_dispatch_file(
     if row.matched_magazine_id:
         mag_prev = await db.get(Magazine, row.matched_magazine_id)
         if mag_prev and (mag_prev.ai_crop_rect or "").strip():
-            zone_hint = f"avec zones custom {mag_prev.title}"
+            zone_hint = f"with custom zones {mag_prev.title}"
         elif mag_prev:
-            zone_hint = f"pour {mag_prev.title}"
+            zone_hint = f"for {mag_prev.title}"
     activity_id: int | None = None
     try:
         activity_id = await activity_service.create(
             kind="ai_refresh",
-            title=f"Réanalyse · {row.filename}",
-            subtitle=zone_hint or "Analyse IA vision + arbitre",
+            title=f"Re-analysis · {row.filename}",
+            subtitle=zone_hint or "AI vision analysis + arbiter",
             payload={
                 "pack_id": row.pack_id,
                 "dispatch_file_id": file_id,
@@ -1065,9 +1065,9 @@ async def reanalyze_dispatch_file(
     if activity_id is not None:
         try:
             hint = (
-                f"✓ {row.confidence or 'analysé'}"
+                f"✓ {row.confidence or 'analysed'}"
                 if row.confidence != "rejected"
-                else "✕ extraction non fiable"
+                else "✕ unreliable extraction"
             )
             if mag:
                 hint += f" — {mag.title}"

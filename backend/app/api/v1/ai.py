@@ -453,9 +453,9 @@ async def reanalyze_magazine(
     try:
         _re_activity = await _asvc_re.create(
             kind="ai_refresh",
-            title=f"Analyse IA · {mag.title}"
+            title=f"AI analysis · {mag.title}"
                 + (f" #{issue_id}" if issue_id else ""),
-            subtitle="Re-analyse manuelle (bypass cache)",
+            subtitle="Manual re-analysis (bypass cache)",
             magazine_id=magazine_id,
             issue_id=issue_id,
             payload={"torrent_name": torrent_name},
@@ -1067,7 +1067,7 @@ async def _run_batch_background(
         _mag_title = _m.title if _m else f"magazine #{magazine_id}"
         batch_activity_id = await _asvc.create(
             kind="ai_refresh",
-            title=f"Refresh IA · {_mag_title}",
+            title=f"AI refresh · {_mag_title}",
             subtitle=f"{len(work_items)} issue(s)",
             magazine_id=magazine_id,
             payload={
@@ -1284,7 +1284,7 @@ async def _run_batch_background(
                 await _asvc.mark_done(
                     batch_activity_id,
                     hint=(
-                        f"{_completed}/{len(work_items)} OK · {_errors} erreur(s)"
+                        f"{_completed}/{len(work_items)} OK · {_errors} error(s)"
                     ),
                 )
             except Exception:

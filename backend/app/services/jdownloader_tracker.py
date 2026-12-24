@@ -162,7 +162,7 @@ async def _follow(
     if not links:
         if _seen.get(release.id) == hoster:
             _seen.pop(release.id)
-            await _fail(db, release, aid, "JDownloader n'a plus ce lien")
+            await _fail(db, release, aid, "JDownloader no longer has this link")
             return
         pending = any(
             Path(config.jdownloader_folderwatch or "").glob(f"*-{release.id}.crawljob")
@@ -173,12 +173,12 @@ async def _follow(
         )
         if pending or recent:
             await activity_service.update_progress(
-                aid, 0, status_message=f"{hoster} — en attente de JDownloader"
+                aid, 0, status_message=f"{hoster} — waiting for JDownloader"
             )
         else:
             await _next_mirror(
                 db, config, release, aid, hoster,
-                f"{hoster} : lien non pris en charge par JDownloader",
+                f"{hoster}: link not supported by JDownloader",
             )
         return
 
@@ -190,10 +190,10 @@ async def _follow(
     if where == "grabber":
         if link.get("availability") == "OFFLINE":
             await api.remove_linkgrabber_links([link["uuid"]])
-            await _next_mirror(db, config, release, aid, host, f"{host} : fichier hors ligne")
+            await _next_mirror(db, config, release, aid, host, f"{host}: file offline")
         else:
             await activity_service.update_progress(
-                aid, 0, status_message=f"{host} — vérification du lien"
+                aid, 0, status_message=f"{host} — checking link"
             )
         return
 
@@ -216,17 +216,17 @@ async def _follow(
         and release.grabbed_at is not None
         and datetime.utcnow() - release.grabbed_at > _STALLED_AFTER
     ):
-        failure = f"rien reçu en {_STALLED_AFTER.seconds // 60} min (captcha ?)"
+        failure = f"nothing received in {_STALLED_AFTER.seconds // 60} min (captcha?)"
     if failure:
         await api.remove_download_links([link["uuid"]])
-        await _next_mirror(db, config, release, aid, host, f"{host} : {failure}")
+        await _next_mirror(db, config, release, aid, host, f"{host}: {failure}")
         return
 
     total = link.get("bytesTotal") or 0
     if total <= 0:
         total = release.size_bytes or 0
     eta = link.get("eta") or 0
-    message = f"{host} — {link.get('status') or 'téléchargement'}"
+    message = f"{host} — {link.get('status') or 'downloading'}"
     if link.get("speed"):
         message += f" — {int(link['speed'] / 1024)} KB/s"
         if 0 < eta < 86400:
@@ -258,13 +258,13 @@ async def _next_mirror(
         await activity_service.mark_error(aid, f"{reason} — {e}")
         return
     except JDownloaderDispatchError:
-        await _fail(db, release, aid, f"{reason} — aucun autre miroir")
+        await _fail(db, release, aid, f"{reason} — no other mirror")
         return
     logger.info("Scene download of release id=%s: %s, next mirror", release.id, reason)
     await activity_service.push_step(
         aid,
         {"step": "mirror", "label": reason},
-        status_message=f"{reason} — essai de {tried_hosters(release)[-1]}",
+        status_message=f"{reason} — trying {tried_hosters(release)[-1]}",
     )
 
 

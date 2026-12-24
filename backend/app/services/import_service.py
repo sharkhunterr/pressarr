@@ -480,9 +480,9 @@ async def process_downloaded_file(
                             magazine_id=magazine_id,
                             issue_id=issue_id,
                             details=(
-                                f"Import refusé — contenu détecté "
-                                f"« {ai_title} » ≠ magazine cible "
-                                f"« {_mag_row.title} » "
+                                f"Import rejected — detected content "
+                                f"'{ai_title}' ≠ target magazine "
+                                f"'{_mag_row.title}' "
                                 f"(fuzzy {content_score:.0f}% < {min_content:.0f}%)"
                             ),
                             data={
@@ -510,8 +510,8 @@ async def process_downloaded_file(
                                     magazine_id=magazine_id,
                                     issue_id=issue_id,
                                     reason=(
-                                        f"content_mismatch: contient "
-                                        f"« {ai_title} » ≠ « {_mag_row.title} » "
+                                        f"content_mismatch: contains "
+                                        f"'{ai_title}' ≠ '{_mag_row.title}' "
                                         f"({content_score:.0f}%)"
                                     ),
                                 )
@@ -524,7 +524,7 @@ async def process_downloaded_file(
                         logger.debug("history event failed: %s", _ev_exc)
                     _act.mark_error(
                         activity_id,
-                        f"Contamination détectée : {ai_title} ≠ {_mag_row.title}",
+                        f"Contamination detected: {ai_title} ≠ {_mag_row.title}",
                     )
                     return {
                         "success": False,
@@ -731,9 +731,9 @@ async def process_downloaded_file(
                                             magazine_id=magazine_id,
                                             issue_id=issue_id,
                                             details=(
-                                                f"Import refusé — date détectée "
-                                                f"{ai_date} ≠ date issue {issue_date} "
-                                                f"(écart {delta_days} jours > tolérance {tolerance})"
+                                                f"Import rejected — detected date "
+                                                f"{ai_date} ≠ issue date {issue_date} "
+                                                f"(off by {delta_days} days > tolerance {tolerance})"
                                             ),
                                             data={
                                                 "source_path": str(file_path),
@@ -758,8 +758,8 @@ async def process_downloaded_file(
                                                     magazine_id=magazine_id,
                                                     issue_id=issue_id,
                                                     reason=(
-                                                        f"date_mismatch: contient "
-                                                        f"{ai_date} ≠ demandé {issue_date}"
+                                                        f"date_mismatch: contains "
+                                                        f"{ai_date} ≠ requested {issue_date}"
                                                     ),
                                                 )
                                         await db.commit()
@@ -767,7 +767,7 @@ async def process_downloaded_file(
                                         logger.debug("history event failed: %s", _ev_exc)
                                     _act.mark_error(
                                         activity_id,
-                                        f"Date mismatch : PDF {ai_date} ≠ issue {issue_date}",
+                                        f"Date mismatch: PDF {ai_date} ≠ issue {issue_date}",
                                     )
                                     return {
                                         "success": False,
@@ -819,7 +819,7 @@ async def process_downloaded_file(
             # Need a parseable title for fuzzy matching
             if not parsed.title:
                 logger.warning("Could not parse title from %s", file_path.name)
-                _act.mark_error(activity_id, "Nom de fichier illisible")
+                _act.mark_error(activity_id, "Unreadable filename")
                 return {"success": False, "issue_id": None, "message": "Unparseable filename"}
 
             _act.push_step(activity_id, "match")
@@ -846,7 +846,7 @@ async def process_downloaded_file(
                         "source_path": str(file_path),
                     },
                 )
-                _act.mark_error(activity_id, f"Aucun magazine ne correspond à « {parsed.title} »")
+                _act.mark_error(activity_id, f"No magazine matches '{parsed.title}'")
                 return {"success": False, "issue_id": None, "message": f"No matching magazine for '{parsed.title}'"}
 
             matched_title, match_score = match
@@ -983,9 +983,9 @@ async def process_downloaded_file(
                 _act.push_step(
                     activity_id,
                     "skipped_no_upgrade",
-                    hint=f"qualité {parsed.quality or 'inconnue'} ≤ existante ({existing_file.quality or 'inconnue'})",
+                    hint=f"quality {parsed.quality or 'unknown'} ≤ existing ({existing_file.quality or 'unknown'})",
                 )
-                _act.mark_done(activity_id, hint="Déjà importé — pas de gain qualité")
+                _act.mark_done(activity_id, hint="Already imported — no quality gain")
                 return {"success": False, "issue_id": issue.id, "message": "Not a quality upgrade"}
 
         # Remove old file

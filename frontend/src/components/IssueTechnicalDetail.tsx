@@ -10,6 +10,8 @@
  */
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Trans, useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import {
   Calendar,
   Search,
@@ -51,10 +53,10 @@ interface TimelineStep {
   raw?: HistoryEntry
 }
 
-function formatDate(iso: string | null): string {
+function formatDate(iso: string | null, locale: string): string {
   if (!iso) return '—'
   try {
-    return new Date(iso).toLocaleString('fr-FR', {
+    return new Date(iso).toLocaleString(locale, {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
@@ -74,7 +76,7 @@ function formatBytes(bytes: number | null | undefined): string {
   return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`
 }
 
-function eventToStep(e: HistoryEntry): TimelineStep {
+function eventToStep(e: HistoryEntry, t: TFunction): TimelineStep {
   const d = (e.data ?? {}) as Record<string, unknown>
   const at = e.date
   switch (e.eventType) {
@@ -95,23 +97,26 @@ function eventToStep(e: HistoryEntry): TimelineStep {
       let grabLine: { color: string; text: string } | null = null
       if (ag) {
         if (ag.attempted && ag.success) {
-          grabLine = { color: 'text-emerald-400', text: '✓ Auto-grab envoyé' }
+          grabLine = { color: 'text-emerald-400', text: t('techDetail.grabSent') }
         } else if (ag.attempted && !ag.success) {
-          grabLine = { color: 'text-red-400', text: `✕ Auto-grab échec : ${ag.message ?? '?'}` }
+          grabLine = { color: 'text-red-400', text: t('techDetail.grabFailed', { message: ag.message ?? '?' }) }
         } else if (ag.message) {
           // Bloqué par un hard-gate (title/word/python_score/disabled).
-          grabLine = { color: 'text-amber-400', text: `⊘ Auto-grab bloqué : ${ag.message}` }
+          grabLine = { color: 'text-amber-400', text: t('techDetail.grabBlocked', { message: ag.message }) }
         } else if (w && ag.threshold != null && w.confidence != null) {
           // Bloqué par le seuil composite — pas de message, on infère.
           if (w.confidence >= ag.threshold) {
             grabLine = {
               color: 'text-amber-400',
-              text: '⊘ Auto-grab non tenté (auto-grab probablement désactivé dans Settings › IA)',
+              text: t('techDetail.grabNotTried'),
             }
           } else {
             grabLine = {
               color: 'text-amber-400',
-              text: `⊘ Auto-grab bloqué : score ${w.confidence.toFixed(1)}% < seuil ${ag.threshold.toFixed(0)}%`,
+              text: t('techDetail.grabBelowThreshold', {
+                score: w.confidence.toFixed(1),
+                threshold: ag.threshold.toFixed(0),
+              }),
             }
           }
         }
@@ -119,27 +124,30 @@ function eventToStep(e: HistoryEntry): TimelineStep {
 
       return {
         at, icon: Search, iconColor: 'text-blue-400',
-        title: 'Recherche wanted',
+        title: t('techDetail.wantedSearch'),
         subtitle: (d.query as string) ?? undefined,
         details: (
           <div className="space-y-1 text-xs">
             <div className="text-zinc-400">
-              {totals?.raw ?? '?'} candidats bruts · {totals?.after_date_match ?? '?'} après filtre date
+              {t('techDetail.candidates', {
+                raw: totals?.raw ?? '?',
+                kept: totals?.after_date_match ?? '?',
+              })}
             </div>
             {w ? (
               <div className="rounded border border-purple-500/30 bg-purple-500/5 p-2">
                 <div className="text-purple-300 font-medium">
-                  Winner ({w.confidence?.toFixed(1)}%)
+                  {t('techDetail.winner')} ({w.confidence?.toFixed(1)}%)
                   {ag?.threshold != null && (
                     <span className="ml-2 text-zinc-500 font-normal">
-                      seuil {ag.threshold.toFixed(0)}%
+                      {t('techDetail.threshold', { value: ag.threshold.toFixed(0) })}
                     </span>
                   )}
                 </div>
                 <div className="text-zinc-200 break-all">{w.title}</div>
               </div>
             ) : (
-              <div className="text-zinc-500 italic">Aucun winner</div>
+              <div className="text-zinc-500 italic">{t('techDetail.noWinner')}</div>
             )}
             {grabLine && (
               <div className={grabLine.color}>{grabLine.text}</div>
@@ -155,8 +163,8 @@ function eventToStep(e: HistoryEntry): TimelineStep {
       const mode = d.applied_mode as string | undefined
       return {
         at, icon: Sparkles, iconColor: 'text-purple-400',
-        title: 'IA ranker',
-        subtitle: `${mode ?? '?'} · pick=${pick ?? 'refusé'} · conf=${conf ? (conf * 100).toFixed(0) + '%' : '?'}`,
+        title: t('techDetail.aiRanker'),
+        subtitle: `${mode ?? '?'} · pick=${pick ?? t('techDetail.refused')} · conf=${conf ? (conf * 100).toFixed(0) + '%' : '?'}`,
         details: d.reason ? (
           <div className="text-xs text-zinc-400 italic">{String(d.reason)}</div>
         ) : undefined,
@@ -170,7 +178,7 @@ function eventToStep(e: HistoryEntry): TimelineStep {
       const url = d.download_url as string | undefined
       return {
         at, icon: Download, iconColor: 'text-amber-400',
-        title: 'Grab envoyé',
+        title: t('techDetail.grab'),
         subtitle: `${proto ?? '?'} → ${client ?? '?'}`,
         details: (
           <div className="space-y-1 text-xs">
@@ -183,7 +191,7 @@ function eventToStep(e: HistoryEntry): TimelineStep {
               </a>
             )}
             {d.match_score != null && (
-              <div className="text-zinc-400">Score : {String(d.match_score)}%</div>
+              <div className="text-zinc-400">{t('techDetail.score', { value: String(d.match_score) })}</div>
             )}
           </div>
         ),
@@ -193,7 +201,7 @@ function eventToStep(e: HistoryEntry): TimelineStep {
     case 'download_completed': {
       return {
         at, icon: Download, iconColor: 'text-emerald-400',
-        title: 'Download terminé',
+        title: t('techDetail.downloadDone'),
         subtitle: (d.download_id as string) ?? undefined,
         raw: e,
       }
@@ -202,7 +210,7 @@ function eventToStep(e: HistoryEntry): TimelineStep {
       const path = d.imported_to as string | undefined
       return {
         at, icon: ImportIcon, iconColor: 'text-emerald-400',
-        title: 'Import réussi',
+        title: t('techDetail.importDone'),
         subtitle: e.details ?? undefined,
         details: path ? (
           <div className="text-xs text-zinc-400 break-all font-mono">{path}</div>
@@ -216,8 +224,8 @@ function eventToStep(e: HistoryEntry): TimelineStep {
       const elapsed = d.total_elapsed_ms as number | undefined
       return {
         at, icon: Sparkles, iconColor: 'text-purple-400',
-        title: 'Enrichissement IA',
-        subtitle: `${status ?? '?'} · ${steps} étapes · ${elapsed ? (elapsed / 1000).toFixed(1) + 's' : '?'}`,
+        title: t('techDetail.aiEnrichment'),
+        subtitle: `${status ?? '?'} · ${t('techDetail.stepCount', { count: steps })} · ${elapsed ? (elapsed / 1000).toFixed(1) + 's' : '?'}`,
         aiData: d,
         raw: e,
       }
@@ -225,7 +233,7 @@ function eventToStep(e: HistoryEntry): TimelineStep {
     case 'error': {
       return {
         at, icon: AlertCircle, iconColor: 'text-red-400',
-        title: 'Erreur',
+        title: t('techDetail.error'),
         subtitle: e.details ?? undefined,
         raw: e,
       }
@@ -243,6 +251,7 @@ function eventToStep(e: HistoryEntry): TimelineStep {
 // ─── Component ────────────────────────────────────────────────────────
 
 export function IssueTechnicalDetail({ issueId }: Props) {
+  const { t, i18n } = useTranslation()
   const issueQ = useQuery({
     queryKey: ['issue', issueId],
     queryFn: () => getIssue(issueId!),
@@ -257,11 +266,11 @@ export function IssueTechnicalDetail({ issueId }: Props) {
 
   const timeline = useMemo(() => {
     const events = histQ.data?.records ?? []
-    const steps = events.map(eventToStep)
+    const steps = events.map((e) => eventToStep(e, t))
     // Ordre chronologique croissant (plus vieux en haut)
     steps.sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime())
     return steps
-  }, [histQ.data])
+  }, [histQ.data, t])
 
   if (issueId == null) return null
 
@@ -274,16 +283,16 @@ export function IssueTechnicalDetail({ issueId }: Props) {
       <div className="rounded border border-zinc-800 bg-zinc-900/40 p-3 space-y-1.5">
         <div className="flex items-center gap-2">
           <FileText className="size-4 text-zinc-400" />
-          <span className="text-sm text-zinc-200 font-medium">Issue</span>
+          <span className="text-sm text-zinc-200 font-medium">{t('techDetail.issue')}</span>
           {issue?.status && (
             <Badge variant="outline" className="text-xs">{issue.status}</Badge>
           )}
         </div>
         <div className="grid grid-cols-2 gap-2 text-xs">
-          <KV label="Numéro" value={issue?.number != null ? `#${issue.number}` : '—'} />
-          <KV label="Date" value={issue?.publicationDate ?? '—'} />
-          <KV label="Créé" value={formatDate(issue?.addedAt ?? null)} />
-          <KV label="Dernier scan" value={formatDate(issue?.lastSearchedAt ?? null)} />
+          <KV label={t('techDetail.number')} value={issue?.number != null ? `#${issue.number}` : '—'} />
+          <KV label={t('techDetail.date')} value={issue?.publicationDate ?? '—'} />
+          <KV label={t('techDetail.created')} value={formatDate(issue?.addedAt ?? null, i18n.language)} />
+          <KV label={t('techDetail.lastScan')} value={formatDate(issue?.lastSearchedAt ?? null, i18n.language)} />
         </div>
       </div>
 
@@ -297,21 +306,21 @@ export function IssueTechnicalDetail({ issueId }: Props) {
               <Download className="size-4 text-amber-400" />
             )}
             <span className="text-sm text-zinc-200 font-medium">
-              Fichier source
+              {t('techDetail.sourceFile')}
             </span>
             <Badge variant="outline" className="text-xs">
               {file.sourceType ?? 'torrent'}
             </Badge>
           </div>
           <div className="grid grid-cols-2 gap-2 text-xs">
-            <KV label="Importé le" value={formatDate(file.importedAt)} />
-            <KV label="Taille" value={formatBytes(file.size)} />
-            <KV label="Qualité" value={file.quality} />
-            <KV label="Format" value={file.format} />
+            <KV label={t('techDetail.importedOn')} value={formatDate(file.importedAt, i18n.language)} />
+            <KV label={t('techDetail.size')} value={formatBytes(file.size)} />
+            <KV label={t('techDetail.quality')} value={file.quality} />
+            <KV label={t('techDetail.format')} value={file.format} />
           </div>
           {file.originalFilename && (
             <div className="text-xs">
-              <span className="text-zinc-500">Nom original : </span>
+              <span className="text-zinc-500">{t('techDetail.labelColon', { label: t('techDetail.originalName') })} </span>
               <span className="text-zinc-300 font-mono break-all">
                 {file.originalFilename}
               </span>
@@ -319,13 +328,13 @@ export function IssueTechnicalDetail({ issueId }: Props) {
           )}
           {file.sourceType === 'pack' && file.sourcePackName && (
             <div className="text-xs">
-              <span className="text-zinc-500">Pack : </span>
+              <span className="text-zinc-500">{t('techDetail.labelColon', { label: t('techDetail.pack') })} </span>
               <span className="text-purple-300">{file.sourcePackName}</span>
             </div>
           )}
           {file.sourceReleaseTitle && (
             <div className="text-xs">
-              <span className="text-zinc-500">Release : </span>
+              <span className="text-zinc-500">{t('techDetail.labelColon', { label: t('techDetail.release') })} </span>
               <span className="text-zinc-300 break-all">
                 {file.sourceReleaseTitle}
               </span>
@@ -333,7 +342,7 @@ export function IssueTechnicalDetail({ issueId }: Props) {
           )}
           {file.relativePath && (
             <div className="text-xs">
-              <span className="text-zinc-500">Chemin : </span>
+              <span className="text-zinc-500">{t('techDetail.labelColon', { label: t('techDetail.path') })} </span>
               <span className="text-zinc-400 font-mono break-all">
                 {file.relativePath}
               </span>
@@ -345,16 +354,16 @@ export function IssueTechnicalDetail({ issueId }: Props) {
       {/* Timeline workflow */}
       <div>
         <div className="text-xs uppercase tracking-wide text-zinc-500 mb-2">
-          Timeline workflow ({timeline.length})
+          {t('techDetail.timeline')} ({timeline.length})
         </div>
         {histQ.isLoading ? (
           <div className="flex items-center gap-2 text-zinc-500 text-sm py-6 justify-center">
             <Loader2 className="size-4 animate-spin" />
-            Chargement de l'historique…
+            {t('techDetail.loadingHistory')}
           </div>
         ) : timeline.length === 0 ? (
           <div className="rounded border border-dashed border-zinc-800 py-6 text-center text-xs text-zinc-500">
-            Aucun événement — l'issue n'a encore rien déclenché.
+            {t('techDetail.noEvents')}
           </div>
         ) : (
           <div className="relative pl-6 space-y-3">
@@ -371,10 +380,7 @@ export function IssueTechnicalDetail({ issueId }: Props) {
         <div className="rounded border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-200 flex items-start gap-2">
           <ShieldAlert className="size-4 shrink-0 mt-0.5" />
           <div>
-            L'issue est <strong>wanted</strong> mais aucune recherche n'a
-            été loggée. Clique le bouton <strong>Recherche</strong> (⭐)
-            sur la row pour lancer un cycle manuel, ou attends le prochain
-            passage du scheduler (~4h par défaut).
+            <Trans i18nKey="techDetail.wantedNoSearch" components={{ strong: <strong /> }} />
           </div>
         </div>
       )}
@@ -383,9 +389,10 @@ export function IssueTechnicalDetail({ issueId }: Props) {
 }
 
 function KV({ label, value }: { label: string; value: string | number | null | undefined }) {
+  const { t } = useTranslation()
   return (
     <div className="flex items-baseline gap-2">
-      <span className="text-zinc-500 shrink-0">{label} :</span>
+      <span className="text-zinc-500 shrink-0">{t('techDetail.labelColon', { label })}</span>
       <span className="text-zinc-200 truncate">
         {value == null || value === '' ? '—' : String(value)}
       </span>
@@ -398,6 +405,7 @@ function KV({ label, value }: { label: string; value: string | number | null | u
  *  Vision) via `AIEnrichmentDetail`. Pour les autres types, rendu
  *  compact classique. */
 function TimelineStepRow({ step: s }: { step: TimelineStep }) {
+  const { t, i18n } = useTranslation()
   const [open, setOpen] = useState(false)
   const Icon = s.icon
   const hasAI = !!s.aiData
@@ -408,7 +416,7 @@ function TimelineStepRow({ step: s }: { step: TimelineStep }) {
         <Icon className={`size-2.5 ${s.iconColor}`} />
       </div>
       <div className="text-[10px] text-zinc-500 tabular-nums">
-        {formatDate(s.at)}
+        {formatDate(s.at, i18n.language)}
       </div>
       <div className="flex items-center gap-1.5">
         {hasAI && (
@@ -416,7 +424,7 @@ function TimelineStepRow({ step: s }: { step: TimelineStep }) {
             type="button"
             onClick={() => setOpen((v) => !v)}
             className="text-zinc-500 hover:text-zinc-300 -ml-0.5"
-            title={open ? 'Fermer le détail' : 'Voir le détail des zones OCR'}
+            title={open ? t('techDetail.closeDetail') : t('techDetail.showOcr')}
           >
             {open ? (
               <ChevronDown className="size-3.5" />

@@ -688,10 +688,10 @@ async def wanted_search_sync():
                     await activity_service.mark_done(
                         activity_id,
                         hint=(
-                            f"{stats['searched']} scannés · "
+                            f"{stats['searched']} scanned · "
                             f"{stats['grabbed']} grabs · "
-                            f"{stats['no_winner']} sans winner · "
-                            f"{stats['errors']} erreurs"
+                            f"{stats['no_winner']} without a winner · "
+                            f"{stats['errors']} errors"
                         ),
                     )
                 except Exception:
