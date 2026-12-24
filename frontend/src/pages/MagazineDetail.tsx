@@ -1,6 +1,7 @@
 import { Fragment, useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { EDITION_LANGUAGES, languageName } from '@/lib/editionLanguages'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Eye,
@@ -164,7 +165,7 @@ function sortByDate(results: SearchResult[], dir: 'asc' | 'desc'): SearchResult[
 export default function MagazineDetail() {
   const { id } = useParams<{ id: string }>()
   const magazineId = Number(id)
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
@@ -191,6 +192,7 @@ export default function MagazineDetail() {
   const [editQualityProfileId, setEditQualityProfileId] = useState('')
   const [editRootFolderPath, setEditRootFolderPath] = useState('')
   const [editFrequency, setEditFrequency] = useState('monthly')
+  const [editLanguage, setEditLanguage] = useState('')
   const [editMonitoringStartDate, setEditMonitoringStartDate] = useState('')
   const [editExcludedDays, setEditExcludedDays] = useState<number[]>([])
   const [editReleaseWeekday, setEditReleaseWeekday] = useState<number | null>(null)
@@ -829,6 +831,7 @@ export default function MagazineDetail() {
     setEditQualityProfileId(String(magazine.qualityProfileId))
     setEditRootFolderPath(rootFolders.find((f) => f.id === magazine.rootFolderId)?.path ?? '')
     setEditFrequency(magazine.frequency)
+    setEditLanguage(magazine.language ?? '')
     setEditMonitoringStartDate(magazine.monitoringStartDate ?? '')
     setEditExcludedDays(magazine.excludedDays ?? [])
     setEditReleaseWeekday(magazine.releaseWeekday ?? null)
@@ -874,6 +877,7 @@ export default function MagazineDetail() {
       qualityProfileId: Number(editQualityProfileId),
       rootFolderId: folder?.id,
       frequency: editFrequency,
+      language: editLanguage,
       monitoringStartDate: editMonitoringStartDate || null,
       excludedDays: editExcludedDays,
       releaseWeekday: editReleaseWeekday,
@@ -2569,6 +2573,29 @@ export default function MagazineDetail() {
                   <p className="text-xs text-zinc-500">
                     Numéro international standard du périodique (format 1234-5678). Utilisé par les recherches et l'enrichissement IA.
                   </p>
+                </div>
+
+                <div className="grid gap-1.5">
+                  <label className="text-sm font-medium text-zinc-300">
+                    {t('editionLanguage.magazine')}
+                  </label>
+                  <Select
+                    value={editLanguage || 'default'}
+                    onValueChange={(v) => setEditLanguage(v === 'default' ? '' : v)}
+                  >
+                    <SelectTrigger className="bg-zinc-900 border-zinc-700 text-zinc-100 w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="default">{t('editionLanguage.default')}</SelectItem>
+                      {EDITION_LANGUAGES.map((code) => (
+                        <SelectItem key={code} value={code}>
+                          {languageName(code, i18n.language)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-zinc-500">{t('editionLanguage.magazineHint')}</p>
                 </div>
 
                 <div className="grid gap-1.5">

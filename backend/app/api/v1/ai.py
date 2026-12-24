@@ -68,6 +68,7 @@ class AISettingsResource(CamelModel):
     wanted_search_auto_grab_threshold: float
     wanted_search_min_title_match: float
     wanted_search_min_python_score: float
+    wanted_search_edition_language: str
     wanted_search_interval_minutes: int
     wanted_search_cooldown_hours: int
     wanted_search_max_per_cycle: int
@@ -103,6 +104,7 @@ class AISettingsUpdateResource(CamelModel):
     wanted_search_auto_grab_threshold: float | None = None
     wanted_search_min_title_match: float | None = None
     wanted_search_min_python_score: float | None = None
+    wanted_search_edition_language: str | None = None
     wanted_search_interval_minutes: int | None = None
     wanted_search_cooldown_hours: int | None = None
     wanted_search_max_per_cycle: int | None = None
@@ -139,6 +141,7 @@ def _to_resource(config) -> AISettingsResource:
         wanted_search_auto_grab_threshold=config.wanted_search_auto_grab_threshold,
         wanted_search_min_title_match=config.wanted_search_min_title_match,
         wanted_search_min_python_score=config.wanted_search_min_python_score,
+        wanted_search_edition_language=config.wanted_search_edition_language,
         wanted_search_interval_minutes=config.wanted_search_interval_minutes,
         wanted_search_cooldown_hours=config.wanted_search_cooldown_hours,
         wanted_search_max_per_cycle=config.wanted_search_max_per_cycle,
@@ -197,6 +200,7 @@ async def save_ai_settings(
         "wanted_search_auto_grab_threshold": "wanted_search_auto_grab_threshold",
         "wanted_search_min_title_match": "wanted_search_min_title_match",
         "wanted_search_min_python_score": "wanted_search_min_python_score",
+        "wanted_search_edition_language": "wanted_search_edition_language",
         "wanted_search_interval_minutes": "wanted_search_interval_minutes",
         "wanted_search_cooldown_hours": "wanted_search_cooldown_hours",
         "wanted_search_max_per_cycle": "wanted_search_max_per_cycle",

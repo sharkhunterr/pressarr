@@ -51,6 +51,8 @@ from sqlalchemy.orm import selectinload
 from app.models.issue import Issue
 from app.models.magazine import Magazine
 from app.parser.magazine_parser import MONTH_NAMES, parse_magazine_filename
+from app.services.edition import ENGLISH, edition_of, sibling_publication
+from app.services.language_check import wanted_language
 from app.services.title_match import exact_title_match
 
 logger = logging.getLogger(__name__)
@@ -99,8 +101,12 @@ class ScoredCandidate:
     # Every month the release name covers ("January-February 2027" -> (1, 2)).
     parsed_months: tuple[int, ...] = ()
     parsed_title: str | None = None
+    # Edition preference (see services/edition.py); None = not ranked.
+    edition_rank: int | None = None
 
     python_score: float = 0.0
+    # The wanted issue of exactly this magazine: title and date both agree.
+    exact_match: bool = False
 
     rules_verdict: str = "neutral"
     rules_reason: str | None = None
@@ -114,8 +120,6 @@ class ScoredCandidate:
     final_score: float = 0.0
     is_winner: bool = False
     dropped_reason: str | None = None
-    # The wanted issue of exactly this magazine: title and date both agree.
-    exact_match: bool = False
     # Liste des queries (templates rendus) qui ont fait remonter ce
     # release. Un release remonté sur "titre 20 août 2026" ET
     # "titre 20/08/2026" a les deux — trace pour diagnostiquer quelle
@@ -184,7 +188,7 @@ def _build_query_context(magazine: Magazine, issue: Issue) -> dict[str, Any]:
     year = issue.year
     month = issue.month
     day = issue.day
-    ctx = {
+    return {
         "title": title,
         "number": number,
         "year": year,
@@ -195,11 +199,6 @@ def _build_query_context(magazine: Magazine, issue: Issue) -> dict[str, Any]:
         "month_fr": _MONTHS_FR[month - 1] if month and 1 <= month <= 12 else None,
         "month_en": _MONTHS_EN[month - 1] if month and 1 <= month <= 12 else None,
     }
-    # Templates that reference a None value are skipped: a monthly issue has no
-    # real day.
-    if _is_coarse_frequency(magazine.frequency):
-        ctx["day"] = ctx["day_pad"] = None
-    return ctx
 
 
 def _render_template(template: str, ctx: dict[str, Any]) -> str | None:
@@ -228,6 +227,7 @@ def _render_template(template: str, ctx: dict[str, Any]) -> str | None:
 
 def _build_queries(
     magazine: Magazine, issue: Issue, templates: list[str],
+    english_only: bool = False,
 ) -> list[str]:
     """Rend tous les templates fournis + dedupe case-insensitive.
 
@@ -252,6 +252,12 @@ def _build_queries(
         )
 
     ctx = _build_query_context(magazine, issue)
+    # Templates that reference a None value are skipped: a monthly issue has no
+    # real day, and French month names find nothing for an English edition.
+    if _is_coarse_frequency(magazine.frequency):
+        ctx["day"] = ctx["day_pad"] = None
+    if english_only:
+        ctx["month_fr"] = None
     seen: set[str] = set()
     out: list[str] = []
 
@@ -503,6 +509,10 @@ _COARSE_FREQUENCIES = {
     "semiannual", "annual", "yearly", "mensuel", "bimestriel",
     "trimestriel", "semestriel", "annuel",
 }
+# Release names spell the language out; magazines store a two-letter code.
+_LANGUAGE_NAMES = {
+    "en": "english", "fr": "french", "de": "german", "es": "spanish", "it": "italian",
+}
 _RE_MONTH_WORD = re.compile(r"[a-zà-ÿ]+", re.IGNORECASE)
 _RE_MONTH_NUM_RANGE = re.compile(
     r"(?<!\d)(\d{1,2})\s*[-_./]\s*(\d{1,2})"
@@ -539,7 +549,7 @@ def _release_months(title: str) -> tuple[int, ...]:
 
 
 def _candidate_matches_issue(
-    cand: "ScoredCandidate",
+    cand: ScoredCandidate,
     issue: Issue,
     date_tolerance_days: int = 0,
     weekend_days: list[int] | None = None,
@@ -636,32 +646,32 @@ def _candidate_matches_issue(
     return False
 
 
-_LANGUAGE_NAMES = {
-    "de": "german", "en": "english", "es": "spanish", "fr": "french", "it": "italian",
-}
-
-
-def _is_exact_issue(cand: ScoredCandidate, issue: Issue) -> bool:
-    """Same number, or same date (year and month for an issue without a day)."""
+def _is_exact_issue(cand: ScoredCandidate, issue: Issue, coarse: bool) -> bool:
+    """Same number, or same date to the precision the magazine is published at."""
     if issue.year and cand.parsed_year and cand.parsed_year != issue.year:
         return False
     if issue.number is not None and cand.parsed_number is not None:
         return cand.parsed_number == issue.number
     if not (issue.year and issue.month and cand.parsed_year == issue.year):
         return False
-    if not issue.day:
-        return cand.parsed_month == issue.month
-    return (cand.parsed_month, cand.parsed_day) == (issue.month, issue.day)
+    if coarse:
+        return issue.month == cand.parsed_month or issue.month in cand.parsed_months
+    return bool(issue.day) and (cand.parsed_month, cand.parsed_day) == (issue.month, issue.day)
 
 
-def _exact_match(cand: ScoredCandidate, magazine: Magazine, issue: Issue) -> bool:
-    """The wanted issue of exactly this magazine, in its language if it has one."""
+def _exact_match(
+    cand: ScoredCandidate, magazine: Magazine, issue: Issue, language: str
+) -> bool:
+    """The wanted issue of exactly this magazine, in an acceptable language."""
     if (cand.protocol or "").lower() == "torrent" and cand.seeders == 0:
         return False
-    language = _LANGUAGE_NAMES.get((magazine.language or "").lower())
-    if language and cand.language not in (None, "unknown", "multi", language):
+    if language and cand.language not in (
+        None, "unknown", "multi", _LANGUAGE_NAMES.get(language),
+    ):
         return False
-    return _is_exact_issue(cand, issue) and exact_title_match(
+    return _is_exact_issue(
+        cand, issue, _is_coarse_frequency(magazine.frequency)
+    ) and exact_title_match(
         cand.parsed_title, cand.title, magazine.title, magazine.search_terms
     )
 
@@ -700,6 +710,18 @@ def _composite_score(
         return python_score
     # ai_advisory (défaut) et tout mode inconnu → passthrough python
     return python_score
+
+
+def _winner_key(
+    c: ScoredCandidate, min_score: float, prefer_usenet: bool = False
+) -> tuple:
+    """Preferred edition, then a plausible match, (Usenet), score."""
+    return (
+        c.edition_rank if c.edition_rank is not None else ENGLISH,
+        c.final_score < min_score,
+        prefer_usenet and (c.protocol or "").lower() != "usenet",
+        -c.final_score,
+    )
 
 
 async def run_wanted_search(
@@ -757,7 +779,11 @@ async def run_wanted_search(
         "{title} N{number}",
         "{title} {year} {month_pad} {day_pad}",
     ]
-    queries = _build_queries(magazine, issue, templates)
+    english_only = (
+        getattr(magazine, "language", None)
+        or getattr(config, "wanted_search_edition_language", "")
+    ) == "en"
+    queries = _build_queries(magazine, issue, templates, english_only)
     # Field `query` du result reste single-line pour compat/history ancien
     # affichage — on prend la première (celle qui match le plus de
     # placeholders). La liste complète est exposée via `queries_used`.
@@ -881,10 +907,18 @@ async def run_wanted_search(
             rules_reason=reason,
             is_blocklisted=blocked,
         )
+        if english_only:
+            rank, label = edition_of(raw.title, magazine.title)
+            sibling = sibling_publication(raw.title, magazine.title, magazine.frequency)
+            cand.edition_rank = rank
         if excluded:
             cand.dropped_reason = f"rule: {reason}"
         elif blocked:
             cand.dropped_reason = "blocklisted"
+        elif english_only and sibling:
+            cand.dropped_reason = f"different publication ({sibling})"
+        elif english_only and rank is None:
+            cand.dropped_reason = f"non-English edition ({label})"
         candidates.append(cand)
 
     total_raw = len(candidates)
@@ -934,8 +968,9 @@ async def run_wanted_search(
 
     # Quality tags are worth up to 30 points and newspapers never carry them,
     # so the right issue could not reach the grab threshold on its own.
+    language = wanted_language(magazine, config)
     for c in date_matched:
-        if _exact_match(c, magazine, issue):
+        if _exact_match(c, magazine, issue, language):
             c.exact_match = True
             c.python_score = 80.0 + 0.2 * c.python_score
     # Choix crucial : si aucun candidat ne matche la date/numéro cible,
@@ -1003,7 +1038,9 @@ async def run_wanted_search(
         c.final_score = _composite_score(
             c.python_score, c.ai_verdict, c.ai_confidence, ai_mode_actual,
         )
-    ranker_pool.sort(key=lambda c: c.final_score, reverse=True)
+    min_score = float(getattr(config, "wanted_search_min_python_score", 55.0))
+    prefer_usenet = bool(getattr(config, "wanted_search_prefer_usenet", False))
+    ranker_pool.sort(key=lambda c: _winner_key(c, min_score, prefer_usenet))
     winner = ranker_pool[0] if ranker_pool else None
     if winner is not None:
         winner.is_winner = True

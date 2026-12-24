@@ -796,5 +796,13 @@
     "ai": "Expérimental. L'IA fonctionne (enrichissement des métadonnées, lecture des couvertures, classement des releases) mais ses réglages et son comportement peuvent encore changer. Elle demande un serveur Ollama local ; vérifiez ses décisions sur vos premiers imports.",
     "bookysNoLogin": "Aucun compte nécessaire : Pressarr lit le site via FlareSolverr.",
     "bookysCloudflare": "Bookys est derrière Cloudflare. Configurez FlareSolverr plus bas avant d’activer Bookys — sans lui, chaque recherche renvoie zéro release."
+  },
+  "editionLanguage": {
+    "preferred": "Langue d'édition préférée",
+    "preferredHint": "Les téléchargements rédigés dans une autre langue sont refusés et ne sont plus récupérés. Avec l'anglais, les résultats nommés comme éditions d'une autre langue sont aussi écartés. Le réglage d'un magazine est prioritaire.",
+    "any": "Toutes les langues",
+    "magazine": "Langue de l'édition",
+    "default": "Par défaut (réglages)",
+    "magazineHint": "Un fichier téléchargé rédigé dans une autre langue est refusé."
   }
 }

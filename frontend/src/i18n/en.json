@@ -796,5 +796,13 @@
     "ai": "Experimental. The AI works (metadata enrichment, cover reading, release ranking) but its settings and behaviour may still change. It needs a local Ollama server; check what it decides on your first imports.",
     "bookysNoLogin": "No account needed: Pressarr reads the site through FlareSolverr.",
     "bookysCloudflare": "Bookys is behind Cloudflare. Configure FlareSolverr below before turning Bookys on — without it, every scrape returns zero releases."
+  },
+  "editionLanguage": {
+    "preferred": "Preferred edition language",
+    "preferredHint": "Downloads written in another language are rejected and not grabbed again. With English, search results named as other-language editions are also left out. A magazine's own setting overrides this.",
+    "any": "Any language",
+    "magazine": "Edition language",
+    "default": "Default (from settings)",
+    "magazineHint": "A downloaded file written in another language is rejected."
   }
 }
