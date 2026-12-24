@@ -16,10 +16,13 @@ class DownloadStatus:
     speed: int  # bytes/sec
     eta: int  # seconds remaining
     save_path: str | None = None
+    content_path: str | None = None  # the file or folder itself, when known
 
 
 class DownloadClientBase(ABC):
     """Abstract base for all download clients."""
+
+    trusted_urls: tuple[str, ...] = ()  # indexer servers a client may fetch from
 
     @abstractmethod
     async def add_torrent(self, url: str, category: str = "pressarr") -> str: ...
