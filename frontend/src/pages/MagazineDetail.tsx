@@ -347,7 +347,8 @@ export default function MagazineDetail() {
   const queueByIssueId = useMemo(() => {
     const map = new Map<number, (typeof queue)[number]>()
     for (const item of queue) {
-      if (item.issueId && item.magazineId === magazineId) {
+      // Finished entries linger in the queue; the issue's own status is current by then.
+      if (item.status !== 'completed' && item.issueId && item.magazineId === magazineId) {
         map.set(item.issueId, item)
       }
     }

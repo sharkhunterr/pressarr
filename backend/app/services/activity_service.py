@@ -701,6 +701,15 @@ async def counters() -> dict[str, int]:
     return counts
 
 
+def _with_offset(value: datetime | str | None) -> str | None:
+    """Stored times are server-local and naive; a browser would read them as its own."""
+    if not value:
+        return None
+    if isinstance(value, str):
+        value = datetime.fromisoformat(value)
+    return value.astimezone().isoformat()
+
+
 def to_dict(row: Activity) -> dict[str, Any]:
     """Serialize an Activity row for API responses."""
     return {
@@ -713,9 +722,12 @@ def to_dict(row: Activity) -> dict[str, Any]:
         "subtitle": row.subtitle,
         "progress": round(row.progress, 1),
         "status_message": row.status_message,
-        "steps": _load_steps(row.steps),
+        "steps": [
+            {**step, "at": _with_offset(step.get("at"))}
+            for step in _load_steps(row.steps)
+        ],
         "payload": _load_payload(row.payload),
         "error_message": row.error_message,
-        "started_at": row.started_at.isoformat() if row.started_at else None,
-        "completed_at": row.completed_at.isoformat() if row.completed_at else None,
+        "started_at": _with_offset(row.started_at),
+        "completed_at": _with_offset(row.completed_at),
     }
