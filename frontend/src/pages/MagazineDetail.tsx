@@ -1166,7 +1166,7 @@ export default function MagazineDetail() {
           targetIssueId || undefined, magazineId, overrides,
         )
       } else {
-        await grabRelease(
+        const res = await grabRelease(
           targetIssueId,
           result.downloadUrl,
           result.title,
@@ -1175,6 +1175,10 @@ export default function MagazineDetail() {
           magazineId,
           overrides,
         )
+        if (!res.downloadId) {
+          toast.error(res.message)
+          return
+        }
       }
       toast.success(t('issues.grabbed'))
       if (fromManualSearch) {
