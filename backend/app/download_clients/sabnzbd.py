@@ -1,10 +1,31 @@
 """SABnzbd download client via REST API."""
 
+import logging
+import re
 from pathlib import PurePosixPath
 
 import httpx
 
 from app.download_clients.base import DownloadClientBase, DownloadStatus
+
+_APIKEY_RE = re.compile(r"(apikey=)[^&\s\"']+", re.IGNORECASE)
+
+
+def redact_apikey(text: str) -> str:
+    """Blank the SABnzbd API key (a query parameter) in a URL or message."""
+    return _APIKEY_RE.sub(r"\1***", text)
+
+
+class _RedactApiKeyFilter(logging.Filter):
+    """httpx logs every request URL at INFO, and SABnzbd takes its key in the URL."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.msg = redact_apikey(record.getMessage())
+        record.args = ()
+        return True
+
+
+logging.getLogger("httpx").addFilter(_RedactApiKeyFilter())
 
 
 class SABnzbdClient(DownloadClientBase):
@@ -13,7 +34,7 @@ class SABnzbdClient(DownloadClientBase):
     # SABnzbd serves its API under its URL base: "/sabnzbd/api" with the
     # classic "/sabnzbd" base, "/api" when the base is empty (the default
     # of current installs, e.g. the linuxserver image). Try the classic
-    # path first and fall back once on a 404, then keep whichever answered.
+    # path first and fall back once on a 404 or a redirect, then keep whichever answered.
     API_PATHS = ("/sabnzbd/api", "/api")
 
     def __init__(
@@ -30,22 +51,31 @@ class SABnzbdClient(DownloadClientBase):
         self.api_key = api_key
         self._client = httpx.AsyncClient(timeout=30.0)
 
+    # What SABnzbd answers on a path that is not its API. 404 on the classic
+    # layout, but SABnzbd 4/5 with an empty URL base redirects an unknown
+    # path (e.g. /sabnzbd/api) to "/" with a 302 (verified on 5.1.3). Both
+    # mean "wrong path", never "found".
+    _PATH_MISSING = frozenset({301, 302, 303, 307, 308, 404})
+
     async def _get_api(self, params: dict) -> httpx.Response:
         """GET the API, finding the right URL base on the first call."""
         resp = await self._client.get(self.base_url, params=params)
-        if not self._path_resolved:
-            if resp.status_code == 404:
-                for path in self.API_PATHS:
-                    candidate = f"{self._origin}{path}"
-                    if candidate == self.base_url:
-                        continue
-                    alt = await self._client.get(candidate, params=params)
-                    if alt.status_code != 404:
-                        self.base_url = candidate
-                        resp = alt
-                        break
-            if resp.status_code != 404:
+        if self._path_resolved:
+            return resp
+        if resp.status_code not in self._PATH_MISSING:
+            self._path_resolved = True
+            return resp
+        for path in self.API_PATHS:
+            candidate = f"{self._origin}{path}"
+            if candidate == self.base_url:
+                continue
+            alt = await self._client.get(candidate, params=params)
+            if alt.status_code not in self._PATH_MISSING:
+                self.base_url = candidate
                 self._path_resolved = True
+                return alt
+        # No path answered: hand back the first response so the caller's
+        # raise_for_status() reports a real error instead of a silent success.
         return resp
 
     async def _call(self, mode: str, extra_params: dict | None = None) -> dict:
@@ -129,13 +159,19 @@ class SABnzbdClient(DownloadClientBase):
                 return False
 
     async def test_connection(self) -> tuple[bool, str]:
-        """Test connection by getting server version."""
+        """Test connection: server version, then one call that needs the API key.
+
+        SABnzbd's `version` mode is open, so on its own it passes with a wrong
+        key and the first real grab then fails with 403. `queue` requires the
+        key, so a wrong key fails the test instead of the first download.
+        """
         try:
             data = await self._call("version")
             version = data.get("version", "unknown")
+            await self._call("queue", {"limit": 1})
             return True, f"Connected to SABnzbd {version}"
         except Exception as e:
-            return False, str(e)
+            return False, redact_apikey(str(e))
 
     async def _get_queue_raw(self) -> list[dict]:
         """Get active queue slots as raw dicts."""
