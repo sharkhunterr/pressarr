@@ -37,7 +37,8 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Sequence
 
-from app.services.ai_ollama_adapter import OllamaAdapter, OllamaError
+from app.services.ai_ollama_adapter import OllamaError
+from app.services.ai_openai_adapter import build_llm_adapter
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +83,8 @@ class RankerResult:
     reason: str | None
     run_id: int
     batches: list[dict[str, Any]] = field(default_factory=list)
+    # What the model itself chose; None when it rejected all or never answered.
+    ai_picked_index: int | None = None
     total_elapsed_ms: int = 0
 
 
@@ -102,9 +105,7 @@ class AIRankerService:
     def __init__(self, config, session_factory) -> None:
         self._config = config
         self._session_factory = session_factory
-        self._ollama = OllamaAdapter(
-            url=config.ai_ollama_url, timeout_s=config.ai_ollama_timeout_s
-        )
+        self._ollama = build_llm_adapter(config)
 
     async def rank(
         self,
@@ -168,6 +169,7 @@ class AIRankerService:
             cb("cache", "hit — pas de nouvel appel IA")
             return RankerResult(
                 final_pick_index=cached["ai_picked_index"],
+                ai_picked_index=cached["ai_picked_index"],
                 scorer_top_index=cached["scorer_top_index"],
                 applied_mode=cached["applied_mode"],
                 vetoed_top=(
@@ -400,6 +402,7 @@ class AIRankerService:
             vetoed = False
         return RankerResult(
             final_pick_index=final_pick,
+            ai_picked_index=ai_picked_index,
             scorer_top_index=scorer_top_index,
             applied_mode=mode,
             vetoed_top=vetoed,

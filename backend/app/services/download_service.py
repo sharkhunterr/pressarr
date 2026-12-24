@@ -1106,6 +1106,12 @@ async def _try_import_item(
             _in_flight_downloads.discard(item.download_id)
 
 
+def _source_type(download_id: str | None) -> str:
+    """SABnzbd ids look like "SABnzbd_nzo_x", NZBGet ids are plain integers."""
+    value = str(download_id or "")
+    return "usenet" if value.startswith("SABnzbd_") or value.isdigit() else "torrent"
+
+
 async def _try_import_item_locked(
     db: AsyncSession,
     item,
@@ -1280,7 +1286,7 @@ async def _try_import_item_locked(
             db, f, config,
             magazine_id=magazine_id,
             issue_id=issue_id,
-            source_type=("pack" if grab_pack_id else "torrent"),
+            source_type=("pack" if grab_pack_id else _source_type(item.download_id)),
             source_pack_id=grab_pack_id,
             source_release_title=grab_release_title,
             grab_candidates=grab_candidates_serialized,
@@ -1314,7 +1320,7 @@ async def _try_import_item_locked(
         reason_label = (
             "already imported at same quality"
             if _last_msg == "Not a quality upgrade"
-            else "content contamination detected"
+            else "import rejected"
         )
         logger.info(
             "Monitor: %s — %s, marking processed (no retry)",

@@ -32,6 +32,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { EDITION_LANGUAGES, languageName } from '@/lib/editionLanguages'
 import { ExperimentalBadge, ExperimentalNotice } from '@/components/ExperimentalBadge'
 
 /** Local editable copy — every field non-optional so React inputs
@@ -63,6 +64,7 @@ const DEFAULT: LocalState = {
   rankerTopK: 15,
   rankerConfidenceThreshold: 0.6,
   rankerPrompt: '',
+  wantedSearchEditionLanguage: '',
   wantedSearchEnabled: true,
   wantedSearchAutoGrabEnabled: false,
   wantedSearchAutoGrabThreshold: 78,
@@ -87,7 +89,7 @@ const DEFAULT: LocalState = {
 }
 
 export default function AISettingsPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const qc = useQueryClient()
   const [local, setLocal] = useState<LocalState>(DEFAULT)
   const [pagesStr, setPagesStr] = useState('1')
@@ -713,6 +715,31 @@ export default function AISettingsPage() {
                 KO (ex: Paris Match dans Les Echos parce que l'IA a mal
                 lu). Les deux doivent être positifs pour grab. Défaut 55.
               </p>
+            </div>
+
+            <div className="grid gap-1.5">
+              <label className="text-sm font-medium text-zinc-300">
+                {t('editionLanguage.preferred')}
+              </label>
+              <Select
+                value={local.wantedSearchEditionLanguage || 'any'}
+                onValueChange={(v) =>
+                  setLocal({ ...local, wantedSearchEditionLanguage: v === 'any' ? '' : v })
+                }
+              >
+                <SelectTrigger className="bg-zinc-900 border-zinc-700 text-zinc-100">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="any">{t('editionLanguage.any')}</SelectItem>
+                  {EDITION_LANGUAGES.map((code) => (
+                    <SelectItem key={code} value={code}>
+                      {languageName(code, i18n.language)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-zinc-500">{t('editionLanguage.preferredHint')}</p>
             </div>
 
             <div className="border-t border-zinc-800 pt-4 space-y-4">
