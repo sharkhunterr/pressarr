@@ -299,3 +299,16 @@ class TestFuzzyMatchTitle:
 
     def test_empty_known_list(self):
         assert fuzzy_match_title("Science", []) is None
+
+
+def test_second_year_is_not_an_issue_number():
+    r = parse_magazine_filename("WSJ Magazine - December 2025 - January 2026")
+    assert r.number is None
+    assert r.year == 2025
+    assert not r.title.endswith("2026")
+
+
+def test_punctuation_left_by_the_date_is_stripped():
+    r = parse_magazine_filename("Wall Street Journal Wednesday December 23, 2026")
+    assert r.title == "Wall Street Journal Wednesday"
+    assert (r.year, r.month, r.day) == (2026, 12, 23)
