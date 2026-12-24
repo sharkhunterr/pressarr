@@ -159,3 +159,10 @@ def test_a_magazine_with_a_language_only_matches_that_language():
     assert wanted._exact_match(cand_in("german"), magazine, issue, "de")
     assert wanted._exact_match(cand_in("unknown"), magazine, issue, "de")
     assert not wanted._exact_match(cand_in("english"), magazine, issue, "de")
+
+
+def test_another_day_is_never_offered_to_the_model():
+    issue = Issue(year=2026, month=12, day=23)
+    assert wanted._contradicts_issue(_cand(parsed_day=22), issue)
+    assert not wanted._contradicts_issue(_cand(parsed_day=None), issue)
+    assert not wanted._contradicts_issue(_cand(parsed_day=1), issue, coarse=True)
