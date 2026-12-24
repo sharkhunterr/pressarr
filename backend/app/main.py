@@ -452,8 +452,10 @@ def create_app() -> FastAPI:
         @app.get("/{full_path:path}")
         async def serve_spa(full_path: str):
             # Serve actual static files (js, css, images, etc.)
-            file_path = os.path.join(static_dir, full_path)
-            if full_path and os.path.isfile(file_path):
+            root = os.path.realpath(static_dir)
+            file_path = os.path.realpath(os.path.join(root, full_path))
+            inside = file_path.startswith(root + os.sep)
+            if full_path and inside and os.path.isfile(file_path):
                 return FileResponse(file_path)
             # Everything else gets index.html (SPA routing)
             return FileResponse(os.path.join(static_dir, "index.html"))
