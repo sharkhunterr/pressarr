@@ -106,6 +106,13 @@ export const searchIndexers = (query: string, magazineId?: number) => {
 export const releaseLink = (downloadUrl: string, guid: string) =>
   downloadUrl || (guid?.startsWith('magnet:') ? guid : '')
 
+/** The API answers 200 even when the grab failed: no downloadId means it did. */
+export interface GrabResponse {
+  issueId: number
+  downloadId: string | null
+  message: string
+}
+
 export const grabRelease = (
   issueId: number,
   downloadUrl: string,
@@ -115,7 +122,7 @@ export const grabRelease = (
   magazineId?: number,
   overrides?: { targetIssueId?: number; targetDate?: string },
 ) =>
-  apiFetch<void>('/search/grab', {
+  apiFetch<GrabResponse>('/search/grab', {
     method: 'POST',
     body: JSON.stringify({
       issueId: issueId || undefined,
