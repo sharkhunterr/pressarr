@@ -50,6 +50,7 @@ from sqlalchemy.orm import selectinload
 from app.models.issue import Issue
 from app.models.magazine import Magazine
 from app.parser.magazine_parser import parse_magazine_filename
+from app.services.title_match import exact_title_match
 
 logger = logging.getLogger(__name__)
 
@@ -110,6 +111,8 @@ class ScoredCandidate:
     final_score: float = 0.0
     is_winner: bool = False
     dropped_reason: str | None = None
+    # The wanted issue of exactly this magazine: title and date both agree.
+    exact_match: bool = False
     # Liste des queries (templates rendus) qui ont fait remonter ce
     # release. Un release remonté sur "titre 20 août 2026" ET
     # "titre 20/08/2026" a les deux — trace pour diagnostiquer quelle
@@ -576,6 +579,36 @@ def _candidate_matches_issue(
     return False
 
 
+_LANGUAGE_NAMES = {
+    "de": "german", "en": "english", "es": "spanish", "fr": "french", "it": "italian",
+}
+
+
+def _is_exact_issue(cand: ScoredCandidate, issue: Issue) -> bool:
+    """Same number, or same date (year and month for an issue without a day)."""
+    if issue.year and cand.parsed_year and cand.parsed_year != issue.year:
+        return False
+    if issue.number is not None and cand.parsed_number is not None:
+        return cand.parsed_number == issue.number
+    if not (issue.year and issue.month and cand.parsed_year == issue.year):
+        return False
+    if not issue.day:
+        return cand.parsed_month == issue.month
+    return (cand.parsed_month, cand.parsed_day) == (issue.month, issue.day)
+
+
+def _exact_match(cand: ScoredCandidate, magazine: Magazine, issue: Issue) -> bool:
+    """The wanted issue of exactly this magazine, in its language if it has one."""
+    if (cand.protocol or "").lower() == "torrent" and cand.seeders == 0:
+        return False
+    language = _LANGUAGE_NAMES.get((magazine.language or "").lower())
+    if language and cand.language not in (None, "unknown", "multi", language):
+        return False
+    return _is_exact_issue(cand, issue) and exact_title_match(
+        cand.parsed_title, cand.title, magazine.title, magazine.search_terms
+    )
+
+
 def _composite_score(
     python_score: float,
     ai_verdict: str,
@@ -839,6 +872,13 @@ async def run_wanted_search(
             detail = " ".join(bits) or "aucune date parsée"
             c.dropped_reason = f"date mismatch ({detail} ≠ cible {_issue_label(issue)})"
     total_after_date_match = len(date_matched)
+
+    # Quality tags are worth up to 30 points and newspapers never carry them,
+    # so the right issue could not reach the grab threshold on its own.
+    for c in date_matched:
+        if _exact_match(c, magazine, issue):
+            c.exact_match = True
+            c.python_score = 80.0 + 0.2 * c.python_score
     # Choix crucial : si aucun candidat ne matche la date/numéro cible,
     # on NE FALLBACK PAS sur `surviving` (tous les candidats bruts).
     # Le fallback pouvait laisser passer des off-topic complets comme
@@ -1141,7 +1181,10 @@ async def run_wanted_search(
         # Cap : 25 candidats persistés max (les autres sont dans le
         # ScoredCandidate returned mais pas en DB — history event pas fait
         # pour stocker 500 rows).
-        cand_slice = candidates[:25]
+        cand_slice = sorted(
+            candidates,
+            key=lambda c: (not c.is_winner, c.dropped_reason is not None),
+        )[:25]
         await create_event(
             db,
             event_type="searched",
@@ -1214,6 +1257,7 @@ async def run_wanted_search(
                         "ai_reason": c.ai_reason,
                         "final_score": round(c.final_score, 1),
                         "is_winner": c.is_winner,
+                        "exact_match": c.exact_match,
                         "dropped_reason": c.dropped_reason,
                         "matched_queries": c.matched_queries,
                     }
