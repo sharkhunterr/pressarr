@@ -166,16 +166,20 @@ class TestQBittorrentClient:
 
     @pytest.mark.asyncio
     async def test_add_torrent(self, client: QBittorrentClient):
+        wanted = "a" * 40
+
         def handler(request: httpx.Request) -> httpx.Response:
             if "/auth/login" in str(request.url):
                 return httpx.Response(200, text="Ok.")
             if "/torrents/add" in str(request.url):
                 return httpx.Response(200, text="Ok.")
+            if "/torrents/info" in str(request.url):
+                return httpx.Response(200, json=[{"hash": wanted}])
             return httpx.Response(404)
 
         client._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-        result = await client.add_torrent("magnet:?xt=urn:btih:abc123")
-        assert result == "magnet:?xt=urn:btih:abc123"
+        result = await client.add_torrent(f"magnet:?xt=urn:btih:{wanted.upper()}")
+        assert result == wanted
 
     @pytest.mark.asyncio
     async def test_add_nzb_raises(self, client: QBittorrentClient):

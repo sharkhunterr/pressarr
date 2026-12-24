@@ -5,6 +5,7 @@ import asyncio
 import httpx
 
 from app.download_clients.base import DownloadClientBase, DownloadStatus
+from app.download_clients.infohash import info_hash
 
 
 class QBittorrentClient(DownloadClientBase):
@@ -23,6 +24,7 @@ class QBittorrentClient(DownloadClientBase):
         self.username = username
         self.password = password
         self._client = httpx.AsyncClient(timeout=30.0)
+        self._fetcher = httpx.AsyncClient(timeout=30.0)
         self._authenticated = False
 
     async def _login(self) -> None:
@@ -52,40 +54,19 @@ class QBittorrentClient(DownloadClientBase):
         self._authenticated = True
 
     async def add_torrent(self, url: str, category: str = "pressarr") -> str:
-        """Add a torrent by URL. Returns the torrent's info-hash.
+        """Add a torrent by URL and return its ID.
 
-        qBittorrent's ``/torrents/add`` endpoint never returns the hash —
-        il répond juste ``200 Ok.``. On a besoin du hash pour que le
-        monitor puisse poller ``/torrents/info?hashes=<id>`` plus tard ;
-        passer l'URL source comme id (l'ancien fallback) fait rater
-        chaque poll car le filtre qBit ne matche que les vrais hashes.
-
-        Deux cas à couvrir :
-          - torrent JAMAIS vu → snapshot "before" ne le contient pas,
-            après add il apparaît → diff nous donne le nouveau hash.
-          - torrent DÉJÀ présent (re-grab du même release) → diff vide
-            car qBit ne dédoublonne pas. Dans ce cas on prend le torrent
-            de la catégorie dont ``added_on`` est le plus récent — c'est
-            très probablement celui qui vient d'être re-touché.
-
-        Sans ce cas #2, un re-grab du même magazine renvoyait l'URL
-        comme "download_id" → grab_registry pollué → pack_dispatch
-        jamais déclenché car impossible de retrouver l'entry registry
-        depuis le hash réel remonté par get_all().
+        ``/torrents/add`` returns no ID, so it is computed from the magnet or
+        .torrent beforehand. Guessing "the newest torrent" files a download
+        under the wrong issue when the torrent is already there.
         """
         await self._login()
+        expected = await info_hash(url, self._fetcher, self.trusted_urls)
 
-        before: set[str] = set()
-        try:
-            snap = await self._client.get(
-                f"{self.base_url}/api/v2/torrents/info",
-                params={"category": category},
-            )
-            snap.raise_for_status()
-            before = {t.get("hash", "") for t in snap.json() if t.get("hash")}
-        except Exception:
-            # Snapshot best-effort — un hiccup ne doit pas bloquer l'add.
-            pass
+        params = {"hashes": expected} if expected else {"category": category}
+        before = None
+        if not expected:
+            before = {t.get("hash") for t in await self._torrents(params)}
 
         resp = await self._client.post(
             f"{self.base_url}/api/v2/torrents/add",
@@ -93,64 +74,24 @@ class QBittorrentClient(DownloadClientBase):
         )
         resp.raise_for_status()
 
-        # Poll : cherche un nouveau hash, ou un torrent dont added_on
-        # est très récent (re-add du même torrent).
-        import time as _time
-        window_start = _time.time() - 3  # 3 s de marge avant l'add
-
-        last_current: list[dict] = []
         for _ in range(20):
             await asyncio.sleep(0.3)
-            try:
-                poll = await self._client.get(
-                    f"{self.base_url}/api/v2/torrents/info",
-                    params={"category": category},
-                )
-                poll.raise_for_status()
-                current = poll.json()
-                last_current = current
-            except Exception:
-                continue
+            current = {t.get("hash") for t in await self._torrents(params)}
+            if expected and expected in current:
+                return expected
+            if before is not None and len(current - before) == 1:
+                return (current - before).pop()
 
-            # Cas 1 : nouveau hash → c'est notre torrent
-            new_hashes = [
-                t.get("hash", "")
-                for t in current
-                if t.get("hash") and t["hash"] not in before
-            ]
-            if new_hashes:
-                new_hashes.sort(
-                    key=lambda h: next(
-                        (t.get("added_on", 0) for t in current if t.get("hash") == h),
-                        0,
-                    ),
-                    reverse=True,
-                )
-                return new_hashes[0]
+        raise RuntimeError(
+            "qBittorrent did not show the added torrent; check qBittorrent"
+        )
 
-            # Cas 2 : pas de nouveau hash mais un torrent existant a été
-            # touché récemment (added_on > window_start) → re-add
-            recently_touched = [
-                (t.get("hash", ""), t.get("added_on", 0))
-                for t in current
-                if t.get("hash") and (t.get("added_on") or 0) >= window_start
-            ]
-            if recently_touched:
-                recently_touched.sort(key=lambda p: p[1], reverse=True)
-                return recently_touched[0][0]
-
-        # Ultime fallback : le torrent de la catégorie avec added_on le
-        # plus récent (mieux qu'une URL fake qui pollue le registry).
-        if last_current:
-            latest = max(
-                (t for t in last_current if t.get("hash")),
-                key=lambda t: t.get("added_on", 0),
-                default=None,
-            )
-            if latest:
-                return latest["hash"]
-
-        return url
+    async def _torrents(self, params: dict) -> list[dict]:
+        resp = await self._client.get(
+            f"{self.base_url}/api/v2/torrents/info", params=params
+        )
+        resp.raise_for_status()
+        return resp.json()
 
     async def add_nzb(self, url: str, category: str = "pressarr") -> str:
         """qBittorrent does not support NZBs."""
@@ -238,8 +179,10 @@ class QBittorrentClient(DownloadClientBase):
             speed=data.get("dlspeed", 0),
             eta=data.get("eta", 0) or 0,
             save_path=data.get("save_path"),
+            content_path=data.get("content_path"),
         )
 
     async def close(self):
         """Close the underlying HTTP client."""
         await self._client.aclose()
+        await self._fetcher.aclose()
