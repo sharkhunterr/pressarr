@@ -83,6 +83,8 @@ class RankerResult:
     reason: str | None
     run_id: int
     batches: list[dict[str, Any]] = field(default_factory=list)
+    # What the model itself chose; None when it rejected all or never answered.
+    ai_picked_index: int | None = None
     total_elapsed_ms: int = 0
 
 
@@ -167,6 +169,7 @@ class AIRankerService:
             cb("cache", "hit — pas de nouvel appel IA")
             return RankerResult(
                 final_pick_index=cached["ai_picked_index"],
+                ai_picked_index=cached["ai_picked_index"],
                 scorer_top_index=cached["scorer_top_index"],
                 applied_mode=cached["applied_mode"],
                 vetoed_top=(
@@ -399,6 +402,7 @@ class AIRankerService:
             vetoed = False
         return RankerResult(
             final_pick_index=final_pick,
+            ai_picked_index=ai_picked_index,
             scorer_top_index=scorer_top_index,
             applied_mode=mode,
             vetoed_top=vetoed,
