@@ -334,6 +334,94 @@ async def _refuse_wrong_language(
     return {"success": False, "issue_id": issue_id, "message": message}
 
 
+def _stated_date(release_title: str | None, file_name: str, *, from_pack: bool):
+    """The day a release or file name states, or None.
+
+    The release title comes first: a direct download is saved under a name made from the
+    requested issue. A pack's title says nothing about one of its files.
+    """
+    from datetime import date
+
+    from app.parser.magazine_parser import parse_magazine_filename
+
+    for name in [file_name] if from_pack else [release_title, file_name]:
+        if not name:
+            continue
+        parsed = parse_magazine_filename(name)
+        if parsed.year and parsed.month and parsed.day:
+            try:
+                return date(parsed.year, parsed.month, parsed.day)
+            except ValueError:
+                continue
+    return None
+
+
+async def _check_issue_date(
+    db, file_path: Path, issue_id: int, release_title: str | None, *, from_pack: bool,
+) -> tuple[int, dict | None]:
+    """A daily issue's file must be of that day, whatever was asked for.
+
+    Returns the issue to file it under (the one of the stated day when that one is waiting
+    for a file) and, when there is none, a refusal. The file is then left where it is.
+    """
+    from datetime import date
+
+    from sqlalchemy import select
+    from sqlalchemy.orm import selectinload
+
+    from app.models.issue import Issue
+    from app.services.history_service import create_event
+
+    issue = (
+        await db.execute(
+            select(Issue).options(selectinload(Issue.magazine), selectinload(Issue.file))
+            .where(Issue.id == issue_id)
+        )
+    ).scalars().first()
+    if not issue or not issue.magazine or (issue.magazine.frequency or "").lower() != "daily":
+        return issue_id, None
+    wanted = issue.publication_date
+    if isinstance(wanted, str):
+        wanted = date.fromisoformat(wanted)
+    stated = _stated_date(release_title, file_path.name, from_pack=from_pack)
+    tolerance = int(issue.magazine.date_tolerance_days or 0)
+    if not wanted or not stated or abs((stated - wanted).days) <= tolerance:
+        return issue_id, None
+
+    other = (
+        await db.execute(
+            select(Issue).where(
+                Issue.magazine_id == issue.magazine_id,
+                Issue.publication_date == stated,
+                Issue.status.in_(["wanted", "snatched"]),
+            )
+        )
+    ).scalars().first()
+    if issue.status == "snatched":  # what was asked for is still missing
+        issue.status = "available" if issue.file else "wanted"
+    if other:
+        logger.info("%s states %s: filed under that issue instead of %s", file_path.name, stated, wanted)
+        return other.id, None
+
+    message = f"Rejected: the release is dated {stated}, the issue {wanted}"
+    logger.warning("%s: %s", file_path.name, message)
+    await create_event(
+        db, "import_rejected",
+        magazine_id=issue.magazine_id,
+        issue_id=issue_id,
+        details=message,
+        data={
+            "reason": "date_mismatch",
+            "stated_date": stated.isoformat(),
+            "issue_date": wanted.isoformat(),
+            "source_path": str(file_path),
+            "release_title": release_title,
+        },
+    )
+    await db.commit()
+    return issue_id, {"success": False, "issue_id": issue_id, "message": message}
+
+
 async def process_downloaded_file(
     db,
     file_path: Path,
@@ -850,6 +938,16 @@ async def process_downloaded_file(
                                     "date gate check skipped (bad date values): %s",
                                     _dt_exc,
                                 )
+
+    # With AI enrichment off (or failed) nothing above has compared dates: the names are
+    # all there is to go on.
+    if issue_id and enrich_result is None:
+        issue_id, refused = await _check_issue_date(
+            db, file_path, issue_id, source_release_title, from_pack=source_pack_id is not None,
+        )
+        if refused:
+            _act.mark_error(activity_id, refused["message"])
+            return refused
 
     # Fast path: when issue_id is known (from grab registry), load directly
     # and skip fuzzy title matching + issue number/date matching entirely
