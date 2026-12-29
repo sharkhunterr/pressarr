@@ -2,6 +2,7 @@
 import logging
 import re
 from dataclasses import dataclass
+from datetime import date, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -296,13 +297,45 @@ _COUNTRY_LANG: dict[str, str] = {
 # ---------------------------------------------------------------------------
 
 
+def wanted_date_key(issue: Issue, frequency: str | None) -> tuple[int, ...] | None:
+    """Key of a wanted issue in the date lookup: a daily is told apart by its day, others by month."""
+    if (frequency or "").lower() == "daily":
+        day = issue.publication_date
+        return (issue.magazine_id, day.year, day.month, day.day) if day else None
+    if issue.year is None or issue.month is None:
+        return None
+    return (issue.magazine_id, issue.year, issue.month)
+
+
+def _wanted_on(
+    wanted_by_date: dict[tuple[int, ...], Issue], magazine: Magazine,
+    year: int, month: int, day: int | None,
+) -> Issue | None:
+    """The wanted issue a release of this date is for."""
+    if (magazine.frequency or "").lower() != "daily":
+        return wanted_by_date.get((magazine.id, year, month))
+    if not day:
+        return None
+    try:
+        stated = date(year, month, day)
+    except ValueError:
+        return None
+    tolerance = int(magazine.date_tolerance_days or 0)
+    for offset in sorted(range(-tolerance, tolerance + 1), key=abs):
+        near = stated + timedelta(days=offset)
+        issue = wanted_by_date.get((magazine.id, near.year, near.month, near.day))
+        if issue:
+            return issue
+    return None
+
+
 async def smart_match_rss_item(
     db: AsyncSession,
     rss_title: str,
     magazines: list[Magazine],
     weights: MatchWeights | None = None,
     wanted_by_number: dict[tuple[int, int], Issue] | None = None,
-    wanted_by_date: dict[tuple[int, int, int], Issue] | None = None,
+    wanted_by_date: dict[tuple[int, ...], Issue] | None = None,
 ) -> MatchResult | None:
     """Score an RSS item against all monitored magazines.
 
@@ -408,7 +441,7 @@ async def smart_match_rss_item(
             and parsed.month is not None
             and wanted_by_date is not None
         ):
-            issue = wanted_by_date.get((magazine.id, parsed.year, parsed.month))
+            issue = _wanted_on(wanted_by_date, magazine, parsed.year, parsed.month, parsed.day)
             if issue:
                 score += weights.date_match
                 details_parts.append("date_match")

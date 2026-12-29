@@ -132,6 +132,7 @@ async def rss_sync():
             from app.services.smart_matcher import (
                 invalidate_pattern_cache,
                 smart_match_rss_item,
+                wanted_date_key,
             )
 
             # Step 0: Promote due forecasts before searching
@@ -167,14 +168,14 @@ async def rss_sync():
             )
             all_wanted = wanted_result.scalars().all()
             wanted_by_number: dict[tuple[int, int], Issue] = {}
-            wanted_by_date: dict[tuple[int, int, int], Issue] = {}
+            wanted_by_date: dict[tuple[int, ...], Issue] = {}
+            frequencies = {m.id: m.frequency for m in magazines}
             for iss in all_wanted:
                 if iss.number is not None:
                     wanted_by_number[(iss.magazine_id, iss.number)] = iss
-                if iss.year is not None and iss.month is not None:
-                    key = (iss.magazine_id, iss.year, iss.month)
-                    if key not in wanted_by_date:
-                        wanted_by_date[key] = iss
+                key = wanted_date_key(iss, frequencies.get(iss.magazine_id))
+                if key:
+                    wanted_by_date.setdefault(key, iss)
 
             rss_total_items = 0
             rss_grabbed = 0
@@ -336,10 +337,9 @@ async def rss_sync():
                             wanted_by_number.pop(
                                 (match.magazine.id, match.issue.number), None
                             )
-                        if match.issue.year is not None and match.issue.month is not None:
-                            wanted_by_date.pop(
-                                (match.magazine.id, match.issue.year, match.issue.month), None
-                            )
+                        key = wanted_date_key(match.issue, match.magazine.frequency)
+                        if key:
+                            wanted_by_date.pop(key, None)
                         invalidate_pattern_cache(match.magazine.id)
 
                         logger.info(
