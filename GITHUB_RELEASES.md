@@ -6,6 +6,22 @@
 
 ---
 
+# v0.3.1
+
+## 🙌 Contributors
+
+The README now credits the people whose pull requests made v0.3.0:
+**@AtlasPilotPuppy** and **@AshenKeep**. The application itself is the same
+as v0.3.0.
+
+> [!IMPORTANT]
+> **Still on v0.2.0 or older? Please update.** Anyone able to reach Pressarr
+> could read files of the container without signing in. See the
+> [v0.3.0 notes](https://github.com/sharkhunterr/pressarr/releases/tag/v0.3.0)
+> for that fix, everything new and what changes when upgrading.
+
+---
+
 # v0.3.0
 
 ## 🔒 Security fix, SABnzbd 4/5, safer imports, better search

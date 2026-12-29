@@ -609,6 +609,13 @@ Contributions welcome! Please:
 3. Run linting: `ruff check .` (backend) and `npm run lint` (frontend)
 4. Submit a pull request
 
+### Contributors
+
+- [@AtlasPilotPuppy](https://github.com/AtlasPilotPuppy) — security fix, safer imports, search, qBittorrent and SABnzbd, English interface (v0.3.0)
+- [@AshenKeep](https://github.com/AshenKeep) — SABnzbd 4/5 (v0.3.0)
+
+Pull requests are integrated through another repository, so they show as "Closed" rather than "Merged" once released; their authors are kept on the commits.
+
 ---
 
 ## 🙏 Acknowledgments
