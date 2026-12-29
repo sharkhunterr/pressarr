@@ -133,7 +133,7 @@ A local LLM, through [Ollama](https://ollama.com), helps where the filename is n
 
 - **Metadata enrichment** — reads the release name (text model) and the cover (vision model, plus Python OCR) to find the issue number and date, then an arbiter merges both with the parser's result.
 - **Release ranking** — scores search results before a grab; it can only advise, veto the top result, or decide (`ai_advisory`, `ai_veto_only`, `ai_wins`).
-- Everything stays on your server. Each run is kept with its steps (and optionally the cover crops it read), so you can see why it decided what it did.
+- With Ollama, everything stays on your server. Each run is kept with its steps (and optionally the cover crops it read), so you can see why it decided what it did.
 
 It works, but its settings and behaviour may still change. Check what it decides on your first imports. A GPU with 8 GB of VRAM runs the default models (`mistral:7b`, `minicpm-v:8b`).
 
