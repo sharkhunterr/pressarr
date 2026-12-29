@@ -6,6 +6,72 @@
 
 ---
 
+# v0.3.0
+
+## 🔒 Security fix, SABnzbd 4/5, safer imports, better search
+
+> [!IMPORTANT]
+> **Please update.** Up to v0.2.0, anyone able to reach Pressarr could read
+> files of the container (its configuration and database included) with a
+> crafted address, without signing in. This release closes it.
+
+This release is built on the pull requests of **@AtlasPilotPuppy** and
+**@AshenKeep**. Thank you both!
+
+---
+
+### 🔒 Security
+
+- Only files of the web interface can be served; any other path gets the home page. (@AtlasPilotPuppy)
+- The SABnzbd API key no longer appears in the logs or in error messages. (@AtlasPilotPuppy)
+
+### 📥 Downloads
+
+- **SABnzbd 4 and 5 work end to end**: its address is found with or without `/sabnzbd`, the API key is saved, and finished downloads are imported from the right folder. (@AshenKeep, @AtlasPilotPuppy)
+- The connection test now fails when the SABnzbd API key is wrong. (@AtlasPilotPuppy)
+- Downloads go to the category set on the download client, where Pressarr looks for them. (@AtlasPilotPuppy)
+- **qBittorrent**: a download is imported even when its file is not named like the torrent, and a torrent already there is no longer filed under another issue. (@AtlasPilotPuppy)
+
+### 📂 Safer imports
+
+- A file already in the library is **never overwritten**, and an issue's old file is only removed once the new one is in place. (@AtlasPilotPuppy)
+- **Dailies**: a release is matched to the issue of its day, and checked again at import even without AI. (@AtlasPilotPuppy)
+- Optional **edition language** (Settings → AI): a file written in another language is refused. Off by default. (@AtlasPilotPuppy)
+
+### 🔍 Search
+
+- **Monthly and multi-month issues** are found and matched by month (`Jan-Feb 2027`, `01.2027`). (@AtlasPilotPuppy)
+- A release with exactly the right title and date is recognised as a match, newspapers included. (@AtlasPilotPuppy)
+- Faster: indexers are queried in parallel, and a second click joins the running search. (@AtlasPilotPuppy)
+- **Download buttons** in the wanted-search window, which also says why releases were left out. (@AtlasPilotPuppy)
+
+### 🤖 AI *(experimental)*
+
+- Any **OpenAI-compatible provider** can replace Ollama for text. Ollama stays the default. (@AtlasPilotPuppy)
+- With the ranker on, releases without a readable date are shown to the model. They are never grabbed automatically. (@AtlasPilotPuppy)
+
+### 🎨 Interface
+
+- **The English interface is in English**: more than 600 texts were still in French. Messages written by the server (activity steps, some errors) are not translated yet. (@AtlasPilotPuppy)
+- Activity times are right when the browser is in another time zone. (@AtlasPilotPuppy)
+
+---
+
+### ⚠️ Upgrading
+
+- Back up `/config` first. There is no database migration.
+- Monthly, bimonthly and quarterly issues become *wanted* 35, 65 and 95 days before their date, as they are often released early: expect more indexer requests.
+- With auto-grab on, exact matches that used to fall short can now be grabbed.
+- With the default naming, new files without an issue number are named `Title - 2027-01`. Existing files are not renamed.
+
+### 🔗 Links
+
+- [🐳 Docker Hub](https://hub.docker.com/r/sharkhunterr/pressarr)
+- [📖 Documentation](https://github.com/sharkhunterr/pressarr#readme)
+- [🐛 Report Issues](https://github.com/sharkhunterr/pressarr/issues)
+
+---
+
 # v0.2.0
 
 ## 🤖 AI-assisted import, wanted-issue search, live Activity

@@ -259,6 +259,19 @@ Enriches magazine metadata with cover art, descriptions, and publisher info.
 2. Settings → AI → enter the Ollama URL, then **Test the connection**: the model lists fill in
 3. Turn on metadata enrichment and/or the release ranker
 
+#### A hosted AI instead of Ollama
+
+Without a GPU, any OpenAI-compatible API can be used for the text model. Set it in `pressarr.yml` (or with `PRESSARR__AI_PROVIDER`, `PRESSARR__AI_BASE_URL` and `PRESSARR__AI_API_KEY_FILE`), then choose the provider's model names in Settings → AI:
+
+```yaml
+ai:
+  provider: openai
+  base_url: https://api.fireworks.ai/inference/v1
+  api_key_file: /config/ai.key
+```
+
+The key is read from the file. Release names and the text read from your files are then **sent to that provider**; cover analysis stays with Ollama only.
+
 ### Scene indexers + JDownloader (Optional, experimental)
 
 ```yaml
