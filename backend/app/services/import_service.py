@@ -219,6 +219,18 @@ def free_path(dest: Path) -> Path:
     return candidate
 
 
+def _take_freed_name(dest: Path, old_path: Path) -> Path:
+    """Drop the "(2)" a replacement got while the file it replaces was still there."""
+    if (
+        dest.parent == old_path.parent
+        and dest.suffix == old_path.suffix
+        and re.fullmatch(re.escape(old_path.stem) + r" \(\d+\)", dest.stem)
+        and not old_path.exists()
+    ):
+        return dest.rename(old_path)
+    return dest
+
+
 async def import_file(
     file_path: Path,
     library_path: Path,
@@ -1166,7 +1178,6 @@ async def process_downloaded_file(
                 _act.mark_done(activity_id, hint="Déjà importé — pas de gain qualité")
                 return {"success": False, "issue_id": issue.id, "message": "Not a quality upgrade"}
 
-
     # 5. Get library path from root folder
     rf_result = await db.execute(
         select(RootFolder).where(RootFolder.id == magazine.root_folder_id)
@@ -1227,6 +1238,7 @@ async def process_downloaded_file(
             old_path.unlink()
         await db.delete(existing_file)
         await db.flush()
+        dest = _take_freed_name(dest, old_path)
 
     # 7. If another issue already owns a file at the same path, deduplicate
     #    by appending a numeric suffix (never steal another issue's file).
@@ -1513,6 +1525,10 @@ async def import_file_for_issue(
         old_path = Path(existing_file.path)
         if old_path != dest:
             old_path.unlink(missing_ok=True)
+            dest = _take_freed_name(dest, old_path)
+            issue_file.path = str(dest)
+            issue_file.relative_path = str(dest.relative_to(library_path))
+            await db.flush()
 
     # 9. Extract cover
     covers_dir = (

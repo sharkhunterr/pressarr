@@ -95,4 +95,5 @@ async def test_importing_for_an_issue_replaces_its_file(test_session, test_confi
     assert record.source_type == "manual"
     files = [p for p in (tmp_path / "library").rglob("*.pdf")]
     assert files == [Path(record.path)]
+    assert not files[0].stem.endswith("(2)")  # the replaced file's name is free again
     assert files[0].read_bytes() == b"new"
