@@ -2,6 +2,40 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [0.3.0](https://github.com/sharkhunterr/pressarr/-/compare/v0.2.0...v0.3.0) (2026-12-29)
+
+
+### Features
+
+* **ai:** ask the model about releases the date filter could not read (GitHub [#13](https://github.com/sharkhunterr/pressarr/-/issues/13)) ([c35816b](https://github.com/sharkhunterr/pressarr/-/commit/c35816b2408437edd15d4f1513857b7e076c4da5))
+* **ai:** OpenAI-compatible provider (e.g. Fireworks) beside Ollama (GitHub [#9](https://github.com/sharkhunterr/pressarr/-/issues/9)) ([368c622](https://github.com/sharkhunterr/pressarr/-/commit/368c6223c6eea66e54560f543cef823a126f676f))
+* grab a release from the wanted-search window (GitHub [#6](https://github.com/sharkhunterr/pressarr/-/issues/6)) ([7a2e337](https://github.com/sharkhunterr/pressarr/-/commit/7a2e337a02c8ca4e0da208a0b29bdf1b5802ee44))
+* preferred edition language and a language check on import (GitHub [#12](https://github.com/sharkhunterr/pressarr/-/issues/12)) ([648a8df](https://github.com/sharkhunterr/pressarr/-/commit/648a8df51d8ed61fa2424e774fef7da90d410b04))
+
+
+### Bug Fixes
+
+* **activity:** show correct times and drop finished queue entries from issues (GitHub [#11](https://github.com/sharkhunterr/pressarr/-/issues/11)) ([4619b01](https://github.com/sharkhunterr/pressarr/-/commit/4619b0174bb153c019189ec0ae9890bb152141c8))
+* **import:** a replacement takes back the name of the file it replaces ([69d1dea](https://github.com/sharkhunterr/pressarr/-/commit/69d1dea438050bdf91a9cf104c71bd5f7cbc640f))
+* **import:** check a daily issue's date without AI enrichment (GitHub [#16](https://github.com/sharkhunterr/pressarr/-/issues/16)) ([219722e](https://github.com/sharkhunterr/pressarr/-/commit/219722ef9d0158d082417d251dfd1d2a31b36448))
+* never overwrite or prematurely delete library files on import (GitHub [#4](https://github.com/sharkhunterr/pressarr/-/issues/4)) ([bcfbfde](https://github.com/sharkhunterr/pressarr/-/commit/bcfbfde858b3c51878a9f197e822d98e83515fc6))
+* **qbittorrent:** import downloads whose files are not named like the torrent (GitHub [#14](https://github.com/sharkhunterr/pressarr/-/issues/14)) ([c160ce3](https://github.com/sharkhunterr/pressarr/-/commit/c160ce3e337c3c999f6bd25f712f5f049ed1e56d))
+* **release:** la release GitLab n'est plus créée par le script — le job CI la créait aussi et échouait (409) ([4c4d053](https://github.com/sharkhunterr/pressarr/-/commit/4c4d0537c9218ec5c626089f4e72f7b72e743913))
+* **rss:** match a daily's release to the issue of its day (GitHub [#17](https://github.com/sharkhunterr/pressarr/-/issues/17)) ([cd18965](https://github.com/sharkhunterr/pressarr/-/commit/cd189654f451759e21d168ae6e17edb6c1829712))
+* **sabnzbd:** fall back to /api when /sabnzbd/api returns 404 (GitHub [#2](https://github.com/sharkhunterr/pressarr/-/issues/2)) ([fbfc53f](https://github.com/sharkhunterr/pressarr/-/commit/fbfc53f2ca16318960b1fd1c57951045ad0f571d))
+* **sabnzbd:** grab into the client's category, prove the API key, keep it out of logs (GitHub [#5](https://github.com/sharkhunterr/pressarr/-/issues/5)) ([cc16f1d](https://github.com/sharkhunterr/pressarr/-/commit/cc16f1daf1ec2591cb4e1cc483e012a8fb323296)), closes [#2](https://github.com/sharkhunterr/pressarr/-/issues/2)
+* **sabnzbd:** point imports at the job folder SABnzbd reports (GitHub [#2](https://github.com/sharkhunterr/pressarr/-/issues/2)) ([c8eebe9](https://github.com/sharkhunterr/pressarr/-/commit/c8eebe926888f1f11e432e863c94faa27ad4cb68))
+* **sabnzbd:** save the API key and fall back to it for existing clients (GitHub [#2](https://github.com/sharkhunterr/pressarr/-/issues/2)) ([1fdca65](https://github.com/sharkhunterr/pressarr/-/commit/1fdca657ab76cb58b31dbe4dca2de17a0e00dfbe))
+* **search:** find and match monthly and multi-month issues (GitHub [#8](https://github.com/sharkhunterr/pressarr/-/issues/8)) ([4a66ce3](https://github.com/sharkhunterr/pressarr/-/commit/4a66ce347667793df7cbe80c9a4559c9f19e79b5))
+* **search:** the language check is opt-in, and the AI rescue follows the wanted language ([8739f19](https://github.com/sharkhunterr/pressarr/-/commit/8739f19b3084961c3019961df838d5350200f4c0))
+* serve only files inside the static folder (GitHub [#3](https://github.com/sharkhunterr/pressarr/-/issues/3)) ([57d6b02](https://github.com/sharkhunterr/pressarr/-/commit/57d6b023d2bf27a42d7500225c7932c87efe7b35))
+* **wanted-search:** score an exact title and date match as a match (GitHub [#7](https://github.com/sharkhunterr/pressarr/-/issues/7)) ([5b52d6b](https://github.com/sharkhunterr/pressarr/-/commit/5b52d6bf67714517fc6ab39adb132d88f0cd5fd2))
+
+
+### Performance Improvements
+
+* **search:** query indexers in parallel and share a running search (GitHub [#10](https://github.com/sharkhunterr/pressarr/-/issues/10)) ([5fe9297](https://github.com/sharkhunterr/pressarr/-/commit/5fe9297335a378d54535b3c45dd9612181ad135e))
+
 ## [0.2.0](https://github.com/sharkhunterr/pressarr/-/compare/v0.1.51...v0.2.0) (2026-11-08)
 
 
