@@ -300,8 +300,9 @@ class Config:
         # Défaut 55.0 = ~la moitié du score max, exige une base solide
         # côté python même si l'IA est enthousiaste.
         self.wanted_search_min_python_score: float = 55.0
-        # "en": prefer USA then UK releases and skip other languages, for
-        # magazines with no language of their own.
+        # Refuse files written in another language than this one, or than the
+        # magazine's own when it has one ("en" also prefers USA then UK
+        # releases). Empty: no language check at all.
         self.wanted_search_edition_language: str = ""
         # Rank an acceptable Usenet release above a higher-scoring torrent.
         self.wanted_search_prefer_usenet: bool = False

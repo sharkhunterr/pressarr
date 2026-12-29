@@ -130,3 +130,15 @@ async def test_the_magazine_language_can_be_set_and_cleared(client, test_session
     for language in ("de", ""):
         assert (await client.put(url, json={"language": language})).status_code == 200
         assert (await client.get(url)).json()["language"] == language
+
+
+@pytest.mark.asyncio
+async def test_without_a_preferred_language_nothing_is_refused(test_session, test_config, tmp_path):
+    # The magazine's language may be a wrong guess of the metadata lookup.
+    _, issue = await _issue(test_session, tmp_path, language="fr")
+
+    result = await import_file_for_issue(
+        test_session, _pdf(tmp_path / "x.pdf", GERMAN), issue.id, test_config,
+    )
+
+    assert result["success"], result

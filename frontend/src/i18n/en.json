@@ -1504,10 +1504,10 @@
   },
   "editionLanguage": {
     "preferred": "Preferred edition language",
-    "preferredHint": "Downloads written in another language are rejected and not grabbed again. With English, search results named as other-language editions are also left out. A magazine's own setting overrides this.",
-    "any": "Any language",
+    "preferredHint": "Downloads written in another language are rejected and not grabbed again. With English, search results named as other-language editions are also left out. A magazine's own language takes precedence. “Any language” turns this check off everywhere.",
+    "any": "Any language (no check)",
     "magazine": "Edition language",
     "default": "Default (from settings)",
-    "magazineHint": "A downloaded file written in another language is rejected."
+    "magazineHint": "A downloaded file written in another language is rejected, once a preferred edition language is chosen in the settings."
   }
 }

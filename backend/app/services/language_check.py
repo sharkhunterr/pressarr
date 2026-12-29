@@ -31,9 +31,15 @@ _LEAD = 2
 
 
 def wanted_language(magazine, config) -> str:
-    """The magazine's own language, else the preferred edition language; "" for any."""
-    own = getattr(magazine, "language", None)
-    return (own or getattr(config, "wanted_search_edition_language", "") or "").lower()
+    """The magazine's own language, else the preferred edition language; "" for any.
+
+    Always "" while no edition language is preferred: a magazine's language is often filled
+    in by metadata lookup, and a wrong one would refuse and blocklist good files.
+    """
+    preferred = getattr(config, "wanted_search_edition_language", "")
+    if not preferred:
+        return ""
+    return (getattr(magazine, "language", None) or preferred).lower()
 
 
 def detect_language(path: str | Path) -> str | None:

@@ -734,6 +734,7 @@ async def _ai_rescue(
         magazine.title,
         _prompt_issue(magazine, issue),
         [c.title for c in pool],
+        wanted_language(magazine, config),
     )
     rescued = []
     for index, (confidence, reason) in accepted.items():
@@ -850,10 +851,7 @@ async def run_wanted_search(
         "{title} N{number}",
         "{title} {year} {month_pad} {day_pad}",
     ]
-    english_only = (
-        getattr(magazine, "language", None)
-        or getattr(config, "wanted_search_edition_language", "")
-    ) == "en"
+    english_only = wanted_language(magazine, config) == "en"
     queries = _build_queries(magazine, issue, templates, english_only)
     # Field `query` du result reste single-line pour compat/history ancien
     # affichage — on prend la première (celle qui match le plus de
@@ -1039,7 +1037,7 @@ async def run_wanted_search(
 
     # Quality tags are worth up to 30 points and newspapers never carry them,
     # so the right issue could not reach the grab threshold on its own.
-    language = wanted_language(magazine, config)
+    language = wanted_language(magazine, config) or (magazine.language or "").lower()
     for c in date_matched:
         if _exact_match(c, magazine, issue, language):
             c.exact_match = True

@@ -1504,10 +1504,10 @@
   },
   "editionLanguage": {
     "preferred": "Langue d'édition préférée",
-    "preferredHint": "Les téléchargements rédigés dans une autre langue sont refusés et ne sont plus récupérés. Avec l'anglais, les résultats nommés comme éditions d'une autre langue sont aussi écartés. Le réglage d'un magazine est prioritaire.",
-    "any": "Toutes les langues",
+    "preferredHint": "Les téléchargements rédigés dans une autre langue sont refusés et ne sont plus récupérés. Avec l'anglais, les résultats nommés comme éditions d'une autre langue sont aussi écartés. La langue choisie sur un magazine est prioritaire. « Toutes les langues » désactive ce contrôle partout.",
+    "any": "Toutes les langues (aucun contrôle)",
     "magazine": "Langue de l'édition",
     "default": "Par défaut (réglages)",
-    "magazineHint": "Un fichier téléchargé rédigé dans une autre langue est refusé."
+    "magazineHint": "Un fichier téléchargé rédigé dans une autre langue est refusé, si une langue d'édition préférée est choisie dans les réglages."
   }
 }

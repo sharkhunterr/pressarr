@@ -131,3 +131,13 @@ async def test_low_confidence_and_bad_indexes_are_ignored(test_config, monkeypat
     ]}
     monkeypatch.setattr(rescue_service, "build_llm_adapter", lambda cfg: FakeModel(reply))
     assert await rescue_service.match_releases(test_config, NATGEO, "x", ["a", "b"]) == {}
+
+
+@pytest.mark.asyncio
+async def test_the_model_is_told_the_wanted_language_only_when_there_is_one(test_config, monkeypatch):
+    model = FakeModel({"matches": []})
+    monkeypatch.setattr(rescue_service, "build_llm_adapter", lambda cfg: model)
+    await rescue_service.match_releases(test_config, "Le Point", "x", ["a"])
+    await rescue_service.match_releases(test_config, "Le Point", "x", ["a"], "fr")
+    assert "Language" not in model.prompts[0] and "Language: fr" in model.prompts[1]
+    assert "English" not in rescue_service._SYSTEM
