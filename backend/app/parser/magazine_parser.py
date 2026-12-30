@@ -294,6 +294,11 @@ def _normalize_separators(text: str) -> str:
     return text
 
 
+_RE_USENET_SUBJECT = re.compile(
+    r'\[\s*\d+\s*/\s*\d+\s*\]\s*-?\s*"([^"]+\.(?:pdf|epub|cbz|cbr))"', re.IGNORECASE,
+)
+
+
 def _consume(text: str, pattern: re.Pattern[str]) -> tuple[str, re.Match[str] | None]:
     m = pattern.search(text)
     if m:
@@ -307,6 +312,11 @@ def parse_magazine_filename(filename: str) -> ParseResult:
 
     try:
         working = filename
+
+        # 0. A Usenet subject ('tag [1/4] - "name.pdf"'): only the quoted file
+        #    name describes the issue; the part counter reads as a date.
+        if posted := _RE_USENET_SUBJECT.search(working):
+            working = posted.group(1)
 
         # 1. Remove extension and detect format
         ext_match = _RE_EXTENSION.search(working)

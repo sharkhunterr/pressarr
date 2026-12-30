@@ -312,3 +312,13 @@ def test_punctuation_left_by_the_date_is_stripped():
     r = parse_magazine_filename("Wall Street Journal Wednesday December 23, 2026")
     assert r.title == "Wall Street Journal Wednesday"
     assert (r.year, r.month, r.day) == (2026, 12, 23)
+
+
+def test_usenet_subject_is_read_from_its_quoted_file_name():
+    # The "[1/4]" part counter was read as the day, so every daily was dropped.
+    subject = 'NYT_20261226 [1/4] - "The New York Times - 26 December 2026.pdf"'
+    result = parse_magazine_filename(subject)
+    assert (result.year, result.month, result.day) == (2026, 12, 26)
+    assert result.title == "The New York Times"
+    assert result.format == "pdf"
+    assert result.raw_filename == subject
