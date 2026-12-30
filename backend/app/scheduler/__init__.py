@@ -1,6 +1,7 @@
 """APScheduler setup for background tasks."""
 
 import logging
+from datetime import UTC, datetime, timedelta
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
@@ -139,6 +140,36 @@ def _register_tasks() -> None:
         name="Wanted-issue search",
         replace_existing=True,
     )
+
+
+async def catch_up_wanted_search(startup_delay: timedelta = timedelta(minutes=2)) -> None:
+    """Bring the first wanted search forward when one is due.
+
+    The interval job counts from startup, so an app restarted more often than its interval
+    never searched. The last scheduled search in the history says when the next one is due.
+    """
+    from sqlalchemy import func, select
+
+    from app.database import async_session_factory
+    from app.models.history import History
+
+    job = scheduler.get_job("wanted_search_sync")
+    if job is None or async_session_factory is None:
+        return
+    async with async_session_factory() as db:
+        last = await db.scalar(
+            select(func.max(History.date)).where(
+                History.event_type == "searched",
+                History.data.like('%"search_type": "scheduled"%'),
+            )
+        )
+    due = datetime.now(UTC) + startup_delay
+    if last is not None:
+        # History dates are the database's CURRENT_TIMESTAMP: UTC without a zone.
+        due = max(due, last.replace(tzinfo=UTC) + job.trigger.interval)
+    if due < job.next_run_time:
+        job.modify(next_run_time=due)
+        logger.info("Wanted search due: next run at %s", due.isoformat(timespec="seconds"))
 
 
 def reschedule_wanted_search(interval_minutes: int) -> None:
