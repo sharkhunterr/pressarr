@@ -78,6 +78,7 @@ def apply_template(
     group: str | None = None,
     language: str = "unknown",
     is_special: bool = False,
+    frequency: str | None = None,
 ) -> str:
     """Apply naming template with given values."""
     result = template
@@ -106,6 +107,13 @@ def apply_template(
         )
     month_i = _to_int(month)
     day_i = _to_int(day)
+    # A month does not identify a daily or weekly issue: add the day.
+    if (
+        day_i is not None
+        and (frequency or "").lower() in ("daily", "weekly", "biweekly")
+        and not re.search(r"\{(?:day|jour)\b", result)
+    ):
+        result = re.sub(r"(\{(?:month|mois)(?::[^}]*)?\})", r"\1-{day}", result)
     number_i = number if isinstance(number, int) else _to_int(number)
 
     values = {
@@ -209,11 +217,11 @@ async def extract_cover(pdf_path: str | Path, output_dir: str | Path) -> str | N
     return await loop.run_in_executor(None, _extract)
 
 
-def free_path(dest: Path) -> Path:
+def free_path(dest: Path, own: Path | None = None) -> Path:
     """Return dest, or "name (n).ext" if something already exists there."""
     candidate = dest
     counter = 2
-    while candidate.exists():
+    while candidate != own and candidate.exists():
         candidate = dest.with_name(f"{dest.stem} ({counter}){dest.suffix}")
         counter += 1
     return candidate
@@ -247,6 +255,7 @@ async def import_file(
     language: str = "unknown",
     import_mode: str = "copy",
     is_special: bool = False,
+    frequency: str | None = None,
 ) -> Path:
     """Import a file into the library using the naming template.
 
@@ -270,6 +279,7 @@ async def import_file(
         group=group,
         language=language,
         is_special=is_special,
+        frequency=frequency,
     )
 
     dest = library_path / new_name
@@ -1204,6 +1214,7 @@ async def process_downloaded_file(
             library_path=library_path,
             magazine_title=magazine.title,
             naming_template=naming_template,
+            frequency=magazine.frequency,
             number=eff_number,
             volume=eff_volume,
             year=eff_year,
@@ -1439,6 +1450,7 @@ async def import_file_for_issue(
             library_path=library_path,
             magazine_title=magazine.title,
             naming_template=naming_template,
+            frequency=magazine.frequency,
             number=issue.number,
             year=issue.year,
             month=issue.month,

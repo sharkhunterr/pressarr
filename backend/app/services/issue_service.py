@@ -471,7 +471,7 @@ async def rename_issues(
     """Rename/move issue files per naming template.
     Returns list of {old_path, new_path} dicts.
     """
-    from app.services.import_service import apply_template
+    from app.services.import_service import apply_template, free_path
 
     results = []
     issues = await list_issues(db, magazine_id=magazine.id)
@@ -495,9 +495,13 @@ async def rename_issues(
             group=issue.file.release_group,
             language=issue.file.language or "unknown",
             is_special=issue.is_special,
+            frequency=magazine.frequency,
         )
 
         new_path = Path(root_path) / new_name
+        if new_path != old_path:
+            # shutil.move overwrites: never rename onto another issue's file.
+            new_path = free_path(new_path, own=old_path)
         rename_info = {"old_path": str(old_path), "new_path": str(new_path)}
 
         if preview_only:
