@@ -280,6 +280,9 @@ class Config:
         # L'utilisateur doit explicitement opt-in ET s'assurer que
         # les rules include/exclude sont solides sur ses mags.
         self.wanted_search_auto_grab_enabled: bool = False
+        # The RSS sync grabs every match by default. True makes it follow
+        # auto_grab_enabled too: with that off, matches are only reported.
+        self.wanted_search_rss_follows_auto_grab: bool = False
         # Seuil au-dessus duquel le meilleur résultat est considéré
         # assez fiable pour un auto-grab sans confirmation utilisateur.
         # En dessous, l'issue reste en wanted et attend qu'un humain
@@ -514,6 +517,9 @@ class Config:
         self.wanted_search_enabled = wsearch.get(
             "enabled", self.wanted_search_enabled
         )
+        self.wanted_search_rss_follows_auto_grab = wsearch.get(
+            "rss_follows_auto_grab", self.wanted_search_rss_follows_auto_grab
+        )
         self.wanted_search_auto_grab_enabled = wsearch.get(
             "auto_grab_enabled", self.wanted_search_auto_grab_enabled
         )
@@ -694,6 +700,7 @@ class Config:
             "wanted_search": {
                 "enabled": self.wanted_search_enabled,
                 "auto_grab_enabled": self.wanted_search_auto_grab_enabled,
+                "rss_follows_auto_grab": self.wanted_search_rss_follows_auto_grab,
                 "auto_grab_threshold": self.wanted_search_auto_grab_threshold,
                 "min_title_match": self.wanted_search_min_title_match,
                 "min_python_score": self.wanted_search_min_python_score,
