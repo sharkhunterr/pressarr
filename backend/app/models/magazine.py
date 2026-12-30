@@ -14,9 +14,10 @@ from sqlalchemy import (
     Text,
     func,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from app.database import Base
+from app.frequency import normalize_frequency
 
 
 class Magazine(Base):
@@ -188,3 +189,7 @@ class Magazine(Base):
         Index("ix_magazine_root_folder_id", "root_folder_id"),
         Index("ix_magazine_quality_profile_id", "quality_profile_id"),
     )
+
+    @validates("frequency")
+    def _canonical_frequency(self, _key: str, value: str) -> str:
+        return normalize_frequency(value)

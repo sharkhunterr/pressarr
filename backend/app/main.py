@@ -255,6 +255,19 @@ def _migrate_add_columns(connection) -> None:
         except Exception:
             pass  # Column already exists
 
+    # Magazines saved under a name the calendar does not know ("Hebd.")
+    from app.frequency import normalize_frequency
+
+    rows = connection.execute(sa.text("SELECT DISTINCT frequency FROM magazine")).fetchall()
+    for (raw,) in rows:
+        name = normalize_frequency(raw)
+        if name != raw:
+            connection.execute(
+                sa.text("UPDATE magazine SET frequency = :name WHERE frequency = :raw"),
+                {"name": name, "raw": raw},
+            )
+            logger.info("Migration: frequency %r is now %r", raw, name)
+
     # Backfill issue_file.magazine_id from the linked issue
     try:
         connection.execute(sa.text(
