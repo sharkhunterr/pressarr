@@ -154,6 +154,11 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # Start scheduler
     from app.scheduler import start_scheduler
     start_scheduler()
+    try:
+        from app.scheduler import catch_up_wanted_search
+        await catch_up_wanted_search()
+    except Exception:  # noqa: BLE001
+        logger.warning("Could not check for an overdue wanted search", exc_info=True)
 
     logger.info("Pressarr started on port %d", config.port)
 
