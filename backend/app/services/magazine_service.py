@@ -286,6 +286,9 @@ async def update_magazine(
     if magazine is None:
         return None
 
+    start = data.get("monitoring_start_date")
+    start_moved = start is not None and str(start) != str(magazine.monitoring_start_date)
+
     # Handle cover_issue_id: resolve issue cover and apply to magazine
     cover_issue_id = data.pop("cover_issue_id", None)
     if cover_issue_id is not None:
@@ -330,8 +333,14 @@ async def update_magazine(
         or "excluded_days" in data
         or "release_weekday" in data
     ):
-        from app.services.calendar_service import generate_forecasts
+        from app.services.calendar_service import (
+            generate_backlog_wanted,
+            generate_forecasts,
+        )
 
+        # A start date moved into the past: those issues are wanted, as on create.
+        if start_moved:
+            await generate_backlog_wanted(db, magazine)
         await generate_forecasts(db, magazine)
 
     return magazine
