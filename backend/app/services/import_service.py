@@ -1288,6 +1288,7 @@ async def process_downloaded_file(
 
     # 9. Update issue status
     issue.status = "available"
+    issue.is_forecast = False  # a file makes it a real issue
     await db.flush()
 
     _act.push_step(activity_id, "cover")
@@ -1518,6 +1519,7 @@ async def import_file_for_issue(
 
     # 8. Update issue status
     issue.status = "available"
+    issue.is_forecast = False  # a file makes it a real issue
     await db.flush()
 
     # The old file goes only once the new one is recorded.

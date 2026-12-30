@@ -493,7 +493,9 @@ async def reconcile_forecast(
         )
         mag = mag_result.scalars().first()
         freq = mag.frequency if mag else "monthly"
-        if freq in ("daily", "weekly", "biweekly"):
+        if freq == "daily":
+            window_days = 0  # the neighbouring days are other issues
+        elif freq in ("weekly", "biweekly"):
             window_days = 7
         elif freq in ("quarterly", "semiannual", "annual"):
             window_days = 95  # ~3 months
@@ -506,6 +508,7 @@ async def reconcile_forecast(
     result = await db.execute(
         select(Issue).where(
             Issue.magazine_id == issue.magazine_id,
+            Issue.id != issue.id,
             Issue.is_forecast == True,  # noqa: E712
             Issue.publication_date >= window_start,
             Issue.publication_date <= window_end,

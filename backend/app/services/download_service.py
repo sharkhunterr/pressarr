@@ -823,6 +823,10 @@ async def _mirror_download_to_activity(item, cfg: dict) -> None:
             await _asvc.mark_error(aid, f"status={item.status}")
         except Exception:
             pass
+        # A failed usenet job stays in the client's history for good: without
+        # this, every monitor tick records it again. Torrent errors can clear.
+        if cfg.get("client_type") in ("sabnzbd", "nzbget"):
+            dismiss_download(download_id)
         return
 
     # En cours — update progress + status_message.
