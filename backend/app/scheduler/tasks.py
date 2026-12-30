@@ -116,13 +116,17 @@ async def pack_rss_sync():
 
 
 async def rss_sync():
-    """Query Prowlarr RSS for new releases, auto-grab matching wanted issues."""
+    """Query Prowlarr RSS for new releases, auto-grab matching wanted issues.
+
+    With ``wanted_search.rss_follows_auto_grab`` set and auto-grab off, matches are only reported.
+    """
     if not async_session_factory:
         return
     async with async_session_factory() as db:
         try:
             from sqlalchemy import select
 
+            from app.dependencies import get_config
             from app.indexers.prowlarr import ProwlarrClient
             from app.models.indexer_config import IndexerConfig
             from app.models.issue import Issue
@@ -196,6 +200,12 @@ async def rss_sync():
             rss_no_url = 0
             rss_blocklisted = 0
             rss_grab_failed = 0
+            rss_auto_grab_off = 0
+            config = get_config()
+            report_only = (
+                config.wanted_search_rss_follows_auto_grab
+                and not config.wanted_search_auto_grab_enabled
+            )
             # First N un-grabbed titles + reason — enough for the user
             # to sanity-check why their RSS items didn't translate to
             # grabs (capped at 10 to keep the JSON payload small).
@@ -299,6 +309,16 @@ async def rss_sync():
                                 magazine=match.magazine.title,
                             )
                             logger.debug("RSS: skipping blocklisted '%s'", item.title)
+                            continue
+
+                        if report_only:
+                            rss_auto_grab_off += 1
+                            # A match goes ahead of the noise in the capped sample list.
+                            rss_skipped_samples.insert(0, {
+                                "title": item.title[:200], "reason": "auto_grab_off",
+                                "indexer": indexer.name, "magazine": match.magazine.title,
+                            })
+                            del rss_skipped_samples[10:]
                             continue
 
                         from app.services.download_service import grab_release
@@ -409,6 +429,7 @@ async def rss_sync():
                         "no_url_count": rss_no_url,
                         "blocklisted_count": rss_blocklisted,
                         "grab_failed_count": rss_grab_failed,
+                        "auto_grab_off_count": rss_auto_grab_off,
                         "skipped_samples": rss_skipped_samples,
                         "errors": rss_errors,
                     },
